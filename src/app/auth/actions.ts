@@ -8,6 +8,33 @@ import { createClient } from "@/lib/supabase/server"
 export async function login(formData: FormData) {
   const supabase = await createClient()
 
+  const cfToken = formData.get("cf-turnstile-response") as string
+  const turnstileSecret = process.env.TURNSTILE_SECRET_KEY
+
+  if (turnstileSecret) {
+    if (!cfToken) {
+      redirect(`/login?error=${encodeURIComponent("Please complete the Cloudflare Turnstile verification.")}`)
+    }
+
+    try {
+      const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          secret: turnstileSecret,
+          response: cfToken,
+        }),
+      })
+
+      const outcome = await res.json()
+      if (!outcome.success) {
+        redirect(`/login?error=${encodeURIComponent("Cloudflare verification failed. Please try again.")}`)
+      }
+    } catch {
+      redirect(`/login?error=${encodeURIComponent("Cloudflare verification error. Please try again.")}`)
+    }
+  }
+
   const data = {
     email: formData.get("email") as string,
     password: formData.get("password") as string,
@@ -31,6 +58,33 @@ export async function login(formData: FormData) {
 
 export async function signup(formData: FormData) {
   const supabase = await createClient()
+
+  const cfToken = formData.get("cf-turnstile-response") as string
+  const turnstileSecret = process.env.TURNSTILE_SECRET_KEY
+
+  if (turnstileSecret) {
+    if (!cfToken) {
+      redirect(`/signup?error=${encodeURIComponent("Please complete the Cloudflare Turnstile verification.")}`)
+    }
+
+    try {
+      const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          secret: turnstileSecret,
+          response: cfToken,
+        }),
+      })
+
+      const outcome = await res.json()
+      if (!outcome.success) {
+        redirect(`/signup?error=${encodeURIComponent("Cloudflare verification failed. Please try again.")}`)
+      }
+    } catch {
+      redirect(`/signup?error=${encodeURIComponent("Cloudflare verification error. Please try again.")}`)
+    }
+  }
 
   const origin = (await headers()).get("origin") ?? "http://localhost:3000"
 
