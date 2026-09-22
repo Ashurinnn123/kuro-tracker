@@ -8,6 +8,7 @@ import {
   Zap,
   Bookmark,
   Search,
+  ArrowUpRight,
 } from "lucide-react"
 
 const FEATURES: { icon: typeof BookOpen; head: string; body: string; foot: string }[] = [
@@ -230,11 +231,129 @@ export default function LandingPageInner() {
         </div>
       </section>
 
-      {/* ===== FOOTER ===== */}
-      <footer className="py-10">
-        <p className="text-center font-mono text-xs uppercase tracking-widest text-muted-foreground">
-          &copy; {new Date().getFullYear()} Kuro. Built for manga, manhwa, and light novel enthusiasts.
-        </p>
+      {/* ===== ADALINE-STYLE FOOTER ===== */}
+      <footer className="relative mt-12 overflow-hidden border-t border-border/60 bg-gradient-to-b from-background via-surface/40 to-background pt-20 pb-12">
+        {/* Glow & starfield-like ambient background */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-96 opacity-30"
+          style={{
+            background: "radial-gradient(circle at 50% 0%, rgba(96, 165, 250, 0.25) 0%, transparent 70%)",
+          }}
+          aria-hidden="true"
+        />
+
+        <div className="relative mx-auto max-w-6xl px-4">
+          {/* CTA Banner Section */}
+          <div className="flex flex-col items-center justify-center text-center pb-20">
+            <h2 className="font-serif text-4xl sm:text-6xl lg:text-7xl font-light italic tracking-tight text-foreground max-w-3xl">
+              Track your reading journey now.
+            </h2>
+            <p className="mt-4 max-w-lg text-sm text-muted-foreground sm:text-base">
+              Organize your shelf, update progress in one click, and discover new titles effortlessly.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+              <Link
+                href="/signup"
+                className="inline-flex h-11 items-center justify-center rounded-full bg-primary px-7 font-mono text-xs font-semibold uppercase tracking-wider text-primary-foreground transition-all hover:opacity-90 hover:shadow-lg hover:shadow-primary/20"
+              >
+                Get Started
+              </Link>
+              <Link
+                href="/dashboard/explore"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-border/80 bg-surface/60 px-6 font-mono text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground"
+              >
+                <span>Browse Explore</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
+
+          {/* Links Grid */}
+          <div className="grid grid-cols-2 gap-8 border-t border-border/50 pt-12 md:grid-cols-4 lg:gap-12">
+            {/* Brand column */}
+            <div className="col-span-2 md:col-span-1 flex flex-col gap-4">
+              <Link href="/" className="flex items-center gap-2.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/kuro-logo.jpg" alt="Kuro" className="h-8 w-8 rounded-md" />
+                <span className="font-serif text-xl italic font-medium">Kuro</span>
+              </Link>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Self-hosted tracking dashboard for manga, manhwa, and light novel readers.
+              </p>
+            </div>
+
+            {/* Product */}
+            <div className="flex flex-col gap-3">
+              <p className="font-mono text-[11px] uppercase tracking-widest text-foreground font-semibold">Product</p>
+              <ul className="flex flex-col gap-2.5 text-xs text-muted-foreground">
+                <li>
+                  <Link href="/dashboard/explore" className="transition-colors hover:text-primary">Explore Titles</Link>
+                </li>
+                <li>
+                  <Link href="/dashboard/library" className="transition-colors hover:text-primary">Personal Library</Link>
+                </li>
+                <li>
+                  <Link href="/login" className="transition-colors hover:text-primary">Cloud Sync</Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Sources / Metadata */}
+            <div className="flex flex-col gap-3">
+              <p className="font-mono text-[11px] uppercase tracking-widest text-foreground font-semibold">Data Sources</p>
+              <ul className="flex flex-col gap-2.5 text-xs text-muted-foreground">
+                <li>
+                  <a href="https://kitsu.io" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 transition-colors hover:text-primary">
+                    Kitsu API <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                </li>
+                <li>
+                  <a href="https://mangadex.org" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 transition-colors hover:text-primary">
+                    MangaDex <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                </li>
+                <li>
+                  <a href="https://anilist.co" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 transition-colors hover:text-primary">
+                    AniList <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            {/* Project */}
+            <div className="flex flex-col gap-3">
+              <p className="font-mono text-[11px] uppercase tracking-widest text-foreground font-semibold">Repository</p>
+              <ul className="flex flex-col gap-2.5 text-xs text-muted-foreground">
+                <li>
+                  <a
+                    href="https://github.com/Ashurinnn123/kuro-tracker"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+                    <span>GitHub Source</span>
+                  </a>
+                </li>
+                <li>
+                  <span className="font-mono text-[11px] text-muted-foreground">Next.js 16 • Tailwind v4</span>
+                </li>
+                <li>
+                  <span className="font-mono text-[11px] text-muted-foreground">Supabase PostgreSQL</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Bottom sub-footer */}
+          <div className="mt-12 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-border/40 pt-6 text-xs text-muted-foreground font-mono">
+            <p>&copy; {new Date().getFullYear()} Kuro. Open-source reader companion.</p>
+            <div className="flex items-center gap-2 text-[11px]">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>All Systems Operational</span>
+            </div>
+          </div>
+        </div>
       </footer>
     </div>
   )
