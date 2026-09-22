@@ -4,8 +4,24 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { headers } from "next/headers"
 import { createClient } from "@/lib/supabase/server"
+import { checkRateLimit } from "@/lib/rate-limit"
+
+async function getClientIp() {
+  const reqHeaders = await headers()
+  return (
+    reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    reqHeaders.get("x-real-ip") ||
+    "unknown"
+  )
+}
 
 export async function login(formData: FormData) {
+  const clientIp = await getClientIp()
+  // Max 5 attempts per 1 minute
+  if (!checkRateLimit(`login:${clientIp}`, 5, 60 * 1000)) {
+    redirect(`/login?error=${encodeURIComponent("Too many login attempts. Please wait a minute and try again.")}`)
+  }
+
   const supabase = await createClient()
 
   const cfToken = formData.get("cf-turnstile-response") as string
@@ -57,6 +73,12 @@ export async function login(formData: FormData) {
 }
 
 export async function signup(formData: FormData) {
+  const clientIp = await getClientIp()
+  // Max 3 signups per 5 minutes per IP to prevent bot spam
+  if (!checkRateLimit(`signup:${clientIp}`, 3, 5 * 60 * 1000)) {
+    redirect(`/signup?error=${encodeURIComponent("Too many signup attempts. Please wait a few minutes and try again.")}`)
+  }
+
   const supabase = await createClient()
 
   const cfToken = formData.get("cf-turnstile-response") as string
