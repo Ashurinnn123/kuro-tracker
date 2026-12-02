@@ -108,9 +108,9 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
       {/* Separator */}
       <div className="h-6 w-px bg-border lg:hidden" aria-hidden="true" />
 
-      <div className="flex flex-1 items-center gap-x-4 self-stretch lg:gap-x-6">
-        <div className="flex items-center">
-          <h1 className="text-lg font-semibold tracking-tight">Dashboard</h1>
+      <div className="flex min-w-0 flex-1 items-center gap-x-4 self-stretch lg:gap-x-6">
+        <div className="flex min-w-0 items-center">
+          <h1 className="hidden truncate text-lg font-semibold tracking-tight sm:block">Dashboard</h1>
         </div>
         <div className="flex flex-1 items-center justify-end gap-x-4 lg:gap-x-6 relative">
           
@@ -136,7 +136,7 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
             {showNotifications && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setShowNotifications(false)} />
-                <div className="absolute right-0 top-full z-50 mt-2 w-80 rounded-lg border border-border bg-surface p-4 shadow-lg ring-1 ring-black/5 animate-in fade-in zoom-in-95">
+                <div className="fixed inset-x-2 top-16 z-50 mt-2 rounded-lg border border-border bg-surface p-4 shadow-lg ring-1 ring-black/5 animate-in fade-in zoom-in-95 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-80">
                   <h3 className="font-semibold text-sm mb-3">Notifications</h3>
                   {notifications.length === 0 ? (
                     <p className="text-xs text-muted-foreground py-4 text-center">
@@ -204,7 +204,7 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
               {showProfile && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setShowProfile(false)} />
-                  <div className="absolute right-0 top-full z-50 mt-2 w-48 rounded-lg border border-border bg-surface py-2 shadow-lg ring-1 ring-black/5 animate-in fade-in zoom-in-95">
+                  <div className="fixed inset-x-2 top-16 z-50 mt-2 rounded-lg border border-border bg-surface py-2 shadow-lg ring-1 ring-black/5 animate-in fade-in zoom-in-95 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-48">
                     <div className="px-4 py-2 border-b border-border/50 mb-1">
                       <p className="text-sm font-medium">{user?.name ?? "Guest"}</p>
                       <p className="text-xs text-muted-foreground truncate">{user?.email ?? "Not signed in"}</p>
