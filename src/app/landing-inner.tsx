@@ -25,15 +25,16 @@ export default function LandingPageInner() {
     <div className="min-h-screen bg-background text-foreground">
       {/* ===== FLOATING PILL NAV ===== */}
       <header className="fixed inset-x-0 top-0 z-50 px-4 pt-4">
-        <nav className="mx-auto grid max-w-5xl grid-cols-3 items-center rounded-full border border-border/70 bg-surface/80 px-6 py-3 backdrop-blur-md">
-          <div className="flex items-center">
+        <nav className="mx-auto grid max-w-5xl grid-cols-2 items-center rounded-full border border-border/70 bg-surface/80 px-4 py-3 backdrop-blur-md sm:px-6 md:grid-cols-3">
+          <div className="flex min-w-0 items-center">
             <Link href="/" className="flex items-center gap-2.5">
               {/* eslint-disable-next-line @next/next/no-img-element -- static public asset */}
               <img src="/kuro-logo.jpg" alt="Kuro" className="h-9 w-9 rounded-md" />
             </Link>
           </div>
 
-          <div className="flex items-center justify-center gap-8 md:flex">
+          {/* Anchor links need room; below md they overlapped the logo and CTA. */}
+          <div className="hidden items-center justify-center gap-8 md:flex">
             <Link href="#features" className="font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:text-primary">
               Features
             </Link>
@@ -45,13 +46,13 @@ export default function LandingPageInner() {
             </Link>
           </div>
 
-          <div className="flex items-center justify-end gap-4">
+          <div className="flex min-w-0 items-center justify-end gap-4">
             <Link href="/login" className="hidden font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground sm:inline">
               Log In
             </Link>
             <Link
               href="/signup"
-              className="rounded-full bg-white px-5 py-2 font-mono text-xs font-bold uppercase tracking-widest text-[#070e1c] transition-colors hover:bg-primary"
+              className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-mono text-xs font-bold uppercase tracking-widest text-[#070e1c] transition-colors hover:bg-primary sm:px-5"
             >
               Get Started
             </Link>
