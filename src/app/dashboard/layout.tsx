@@ -12,9 +12,9 @@ export default function DashboardLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   return (
-    <div className="flex h-screen bg-background overflow-hidden">
+    <div className="flex min-h-dvh bg-background">
       {/* Sidebar for desktop */}
-      <Sidebar className="hidden lg:flex" />
+      <Sidebar className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh" />
       
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
@@ -29,9 +29,9 @@ export default function DashboardLayout({
         </div>
       )}
 
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex flex-1 flex-col">
         <Topbar onMenuClick={() => setSidebarOpen(true)} />
-        <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 bg-background p-4 sm:p-6 lg:p-8">
           {children}
         </main>
       </div>

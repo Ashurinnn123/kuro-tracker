@@ -26,7 +26,9 @@ export function Sidebar({ className, onLinkClick }: { className?: string; onLink
           </span>
         </Link>
       </div>
-      <nav className="flex flex-1 flex-col gap-1.5 overflow-y-auto px-4 pt-4">
+      {/* ponytail: no overflow-y-auto — 4 items never need a scroller, and the
+          phantom scrollbar track was showing up as a second bar next to main's. */}
+      <nav className="flex min-h-0 flex-1 flex-col gap-1.5 px-4 pt-4">
         {navItems.map((item) => {
           const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href))
           return (
