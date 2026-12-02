@@ -155,9 +155,65 @@ function mapKitsuManga(item: any) {
   }
 }
 
-// Detail is Kitsu-backed too: explore list ships Kitsu ids, so AniList Media(id:) can't resolve them.
-export async function exploreDetail(kitsuId: number) {
-  if (!Number.isSafeInteger(kitsuId)) throw new Error("bad id")
+const DETAIL_NODE =
+  "id title{romaji english} coverImage{large extraLarge} format averageScore chapters volumes genres status countryOfOrigin"
+
+// The explore list ships AniList ids, so detail must resolve against AniList
+// too. Kitsu stays as a fallback only for links saved while the list was
+// Kitsu-backed (those ids are small integers Kitsu hands out).
+const DETAIL_QUERY = `query($id:Int){
+  Media(id:$id,type:MANGA){
+    id title{romaji english} coverImage{extraLarge large} bannerImage
+    description(asHtml:false) averageScore format chapters volumes genres tags{name} status countryOfOrigin
+    relations{edges{relationType node{${DETAIL_NODE}}}}
+    recommendations(perPage:12,sort:RATING_DESC){nodes{mediaRecommendation{${DETAIL_NODE}}}}
+  }
+}`
+
+const RELATION_KEEP = new Set(["SEQUEL", "PREQUEL", "SIDE_STORY", "SPIN_OFF"])
+
+async function anilistDetail(id: number) {
+  try {
+    const res = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(12000),
+      next: { revalidate: 3600 },
+      body: JSON.stringify({ query: DETAIL_QUERY, variables: { id } }),
+    })
+    if (!res.ok) return null
+    const m = (await res.json())?.data?.Media
+    if (!m) return null
+
+    const seen = new Set<string>()
+    const relations = (m.relations?.edges ?? [])
+      .filter((e: any) => RELATION_KEEP.has(e.relationType) && e.node?.coverImage?.large)
+      .map((e: any) => ({ relation: e.relationType, ...mapMedia(e.node) }))
+      .sort((a: any, b: any) => RELATION_KEEP.has(a.relation) && a.relation.localeCompare(b.relation))
+      .filter((r: any) => !seen.has(r.title) && seen.add(r.title))
+      .slice(0, 12)
+
+    const recommendations = (m.recommendations?.nodes ?? [])
+      .map((n: any) => n.mediaRecommendation)
+      .filter((n: any) => n?.coverImage?.large)
+      .map(mapMedia)
+      .slice(0, 12)
+
+    const base = mapMedia(m)
+    return {
+      ...base,
+      genres: (m.genres ?? []).slice(0, 5),
+      tags: base.tags,
+      recommendations,
+      relations,
+    }
+  } catch {
+    return null
+  }
+}
+
+// Kitsu-backed detail kept for title ids from older shared links.
+async function kitsuDetail(kitsuId: number) {
   try {
     const [res, relRes] = await Promise.all([
       fetch(`https://kitsu.io/api/edge/manga/${kitsuId}?include=categories`, {
@@ -220,6 +276,12 @@ export async function exploreDetail(kitsuId: number) {
   } catch {
     return null
   }
+}
+
+// AniList id first (that's what the list hands out), Kitsu only for legacy links.
+export async function exploreDetail(id: number) {
+  if (!Number.isSafeInteger(id) || id < 1) throw new Error("bad id")
+  return (await anilistDetail(id)) ?? (await kitsuDetail(id))
 }
 
 async function jikanExplore(mediaType: MediaType, page: number, search?: string, genres?: string[]) {
