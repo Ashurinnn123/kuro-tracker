@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Turnstile } from "@/components/turnstile"
 import { signup, signInWithGoogle } from "@/app/auth/actions"
 
 // Split auth card: brand panel left (hidden on mobile), form right.
@@ -72,6 +73,7 @@ export async function SignupPageInner({
           )}
 
           <form action={signup} className="mt-8 grid gap-6">
+            <input type="hidden" name="cf-turnstile-response" id="cf-turnstile-response" />
             <div className="grid gap-2">
               <label htmlFor="full_name" className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Full Name</label>
               <Input id="full_name" name="full_name" type="text" placeholder="Jane Doe" autoComplete="name" maxLength={60} />
@@ -87,6 +89,8 @@ export async function SignupPageInner({
               <Input id="password" name="password" type="password" required autoComplete="new-password" />
               <span className="text-xs text-muted-foreground">At least 6 characters.</span>
             </div>
+
+            <Turnstile />
 
             <Button type="submit" className="mt-2 h-12 w-full rounded-md bg-primary font-mono text-xs font-bold uppercase tracking-widest text-primary-foreground hover:bg-primary-strong">
               Create Account

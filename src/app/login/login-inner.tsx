@@ -3,8 +3,8 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Turnstile } from "@/components/turnstile"
 import { login, signInWithGoogle } from "@/app/auth/actions"
-import { useEffect, useRef } from "react"
 
 function BrandPanel() {
   return (
@@ -46,16 +46,6 @@ function BrandPanel() {
   )
 }
 
-declare global {
-  interface Window {
-    turnstile?: {
-      render: (container: string | HTMLElement, options: any) => string
-      reset: (widgetId: string) => void
-      getResponse: (widgetId: string) => string
-    }
-  }
-}
-
 export default function LoginPageInner({
   error,
   message,
@@ -63,51 +53,6 @@ export default function LoginPageInner({
   error?: string
   message?: string
 }) {
-  const widgetRef = useRef<string | null>(null)
-  const containerRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (document.querySelector('script[src*="turnstile"]')) return
-    const script = document.createElement('script')
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js'
-    script.async = true
-    script.defer = true
-    document.head.appendChild(script)
-  }, [])
-
-  useEffect(() => {
-    const renderWidget = () => {
-      if (!window.turnstile || !containerRef.current) return
-      if (widgetRef.current) {
-        window.turnstile.reset(widgetRef.current)
-        return
-      }
-      widgetRef.current = window.turnstile.render(containerRef.current, {
-        sitekey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '1x00000000000000000000AA',
-        callback: (token: string) => {
-          const input = document.getElementById('cf-turnstile-response') as HTMLInputElement
-          if (input) input.value = token
-        },
-        'expired-callback': () => {
-          const input = document.getElementById('cf-turnstile-response') as HTMLInputElement
-          if (input) input.value = ''
-        },
-      })
-    }
-
-    if (window.turnstile) {
-      renderWidget()
-    } else {
-      const checkTurnstile = setInterval(() => {
-        if (window.turnstile) {
-          clearInterval(checkTurnstile)
-          renderWidget()
-        }
-      }, 100)
-      return () => clearInterval(checkTurnstile)
-    }
-  }, [])
-
   return (
     <div className="halftone-bg flex min-h-screen w-full items-center justify-center bg-background px-4 py-10">
       <div className="flex w-full max-w-3xl overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
@@ -150,7 +95,7 @@ export default function LoginPageInner({
               </Link>
             </div>
 
-            <div ref={containerRef} className="flex justify-center" />
+            <Turnstile />
 
             <Button type="submit" className="mt-2 h-12 w-full rounded-md bg-primary font-mono text-xs font-bold uppercase tracking-widest text-primary-foreground hover:bg-primary-strong">
               Log In
