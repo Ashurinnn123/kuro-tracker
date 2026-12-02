@@ -85,8 +85,10 @@ function mapMedia(item: RawMedia) {
   }
 }
 
-export async function exploreList(mediaType: MediaType, page: number, search?: string, genres?: string[], tag?: string) {
+export async function exploreList(mediaType: MediaType, page: number, search?: string, genres?: string[], tag?: string, fresh?: boolean) {
   if (!Number.isInteger(page) || page < 1 || page > 10) throw new Error("bad page")
+  // A manual refresh must not get the 15-minute fetch cache back.
+  const cacheOpts = fresh ? { cache: "no-store" as const } : { next: { revalidate: 900 } }
   const fallback = async () => {
     // Try Kitsu first (most reliable)
     try {
@@ -117,7 +119,7 @@ export async function exploreList(mediaType: MediaType, page: number, search?: s
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: AbortSignal.timeout(12000),
-      next: { revalidate: 900 },
+      ...cacheOpts,
       body: JSON.stringify({ query, variables }),
     })
     if (!res.ok) throw new Error(`AniList error ${res.status}`)

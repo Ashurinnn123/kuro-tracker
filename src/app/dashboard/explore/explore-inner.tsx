@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Search, Loader2, ChevronDown, Check } from "lucide-react"
+import { Search, Loader2, ChevronDown, Check, RefreshCw } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { MediaType } from "@/lib/types"
 
@@ -56,6 +56,9 @@ export function ExplorePageInner() {
   const [loading, setLoading] = useState(true)
   const [hasNext, setHasNext] = useState(false)
   const [totalPages, setTotalPages] = useState(1)
+  // Bumped by the Shuffle button: bypasses the 15-minute fetch cache and
+  // forces the effect to re-run even when the page number lands the same.
+  const [nonce, setNonce] = useState(0)
 
   function getPageList(current: number, total: number): (number | "...")[] {
     const span = Math.min(10, total)
@@ -87,6 +90,15 @@ export function ExplorePageInner() {
       if (t === "manga") p.delete("type")
       else p.set("type", t)
       p.delete("page")
+    })
+
+  // Shuffle = jump to a random page AND fetch it uncached, so the grid shows
+  // titles the visitor has not seen yet instead of the same trending window.
+  const shuffle = () =>
+    setParams((p) => {
+      const next = 1 + Math.floor(Math.random() * 10)
+      if (next <= 1) p.delete("page")
+      else p.set("page", String(next))
     })
 
   const toggleGenre = (g: string) =>
@@ -133,6 +145,7 @@ export function ExplorePageInner() {
     if (query) params.set("search", query)
     genre.forEach((g) => params.append("genre", g))
     if (tag) params.set("tag", tag)
+    if (nonce > 0) params.set("refresh", "1")
     fetch(`/api/explore?${params}`)
       .then((r) => r.json())
       .then((data) => {
@@ -149,7 +162,7 @@ export function ExplorePageInner() {
     return () => {
       alive = false
     }
-  }, [type, page, query, genre.join("|"), tag])
+  }, [type, page, query, genre.join("|"), tag, nonce])
 
   // Close either dropdown when clicking outside of it.
   useEffect(() => {
@@ -208,6 +221,18 @@ export function ExplorePageInner() {
             </button>
           ))}
         </div>
+        <button
+          onClick={() => {
+            shuffle()
+            setNonce((n) => n + 1)
+          }}
+          disabled={loading}
+          title="Shuffle: load a different set of titles"
+          className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-40"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          Shuffle
+        </button>
         {/* Genres dropdown — AniList style multi-select */}
         <div className="relative" ref={genreRef}>
           <button
