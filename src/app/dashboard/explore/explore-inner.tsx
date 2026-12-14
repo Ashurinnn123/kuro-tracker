@@ -152,10 +152,13 @@ export function ExplorePageInner() {
         if (!alive) return
         const next: ExploreItem[] = data.items ?? []
         setItems(next)
-        // Full page = probably more. Kitsu caps a page at 20 items.
+        // A full page means more exist. 24 is the AniList page size; the older
+        // 20 matched Kitsu and hid the Next button on a full AniList page.
         const hasMore = next.length >= 20
         setHasNext(hasMore)
-        setTotalPages(hasMore ? page + 1 : Math.max(1, page))
+        // Window size, not a known total: with more pages available keep ten
+        // numbers on screen, otherwise stop at the last page we have.
+        setTotalPages(hasMore ? page + 9 : Math.max(1, page))
       })
       .catch(() => alive && setItems([]))
       .finally(() => alive && setLoading(false))

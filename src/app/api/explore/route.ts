@@ -24,9 +24,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "bad type" }, { status: 400 })
     }
     // Bad/zero page used to reach exploreList, throw, and log as a server error
-    // while still returning 200. Clamp it here instead.
+    // while still returning 200. Clamp to page 1; deep pages are allowed (the
+    // old hard cap of 10 made page 11 silently replay page 1).
     const rawPage = Number(sp.get("page") ?? "1")
-    const page = Number.isInteger(rawPage) && rawPage >= 1 && rawPage <= 10 ? rawPage : 1
+    const page = Number.isInteger(rawPage) && rawPage >= 1 ? Math.min(rawPage, 100) : 1
     const search = sp.get("search")?.slice(0, 80) || undefined
     const genres = sp.getAll("genre").map((g) => g.slice(0, 40)).slice(0, 6)
     const tag = sp.get("tag")?.slice(0, 60) || undefined

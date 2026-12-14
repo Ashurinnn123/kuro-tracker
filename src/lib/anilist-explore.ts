@@ -86,7 +86,7 @@ function mapMedia(item: RawMedia) {
 }
 
 export async function exploreList(mediaType: MediaType, page: number, search?: string, genres?: string[], tag?: string, fresh?: boolean) {
-  if (!Number.isInteger(page) || page < 1 || page > 10) throw new Error("bad page")
+  if (!Number.isInteger(page) || page < 1) throw new Error("bad page")
   const fallback = async () => {
     // Try Kitsu first (most reliable)
     try {
