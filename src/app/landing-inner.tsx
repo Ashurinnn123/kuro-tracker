@@ -60,7 +60,7 @@ export default function LandingPageInner() {
             </Link>
             <Link
               href="/signup"
-              className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-mono text-xs font-bold uppercase tracking-widest text-[#070e1c] transition-colors hover:bg-primary sm:px-5"
+              className="whitespace-nowrap rounded-full bg-white px-4 py-1.5 font-mono text-xs font-bold uppercase tracking-widest text-[#070e1c] transition-colors hover:bg-primary sm:px-5"
             >
               Get Started
             </Link>
