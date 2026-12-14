@@ -20,6 +20,11 @@ const FEATURES: { icon: typeof BookOpen; head: string; body: string; foot: strin
   { icon: CheckCircle, head: "Local-first or cloud", body: "Works instantly without an account. Sign in and everything moves to your own Supabase-backed space.", foot: "RLS-isolated" },
 ]
 
+// Ghost pill for the anchor links. Deliberately softer than the solid Get
+// Started button: outline only, fills in on hover.
+const NAV_PILL =
+  "rounded-full border border-border/70 px-3 py-1.5 font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:border-primary/60 hover:bg-surface hover:text-primary"
+
 export default function LandingPageInner() {
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -34,20 +39,23 @@ export default function LandingPageInner() {
           </div>
 
           {/* Anchor links need room; below md they overlapped the logo and CTA. */}
-          <div className="hidden items-center justify-center gap-8 md:flex">
-            <Link href="#features" className="font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:text-primary">
-              Features
-            </Link>
-            <Link href="#how-it-works" className="font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:text-primary">
-              How it Works
-            </Link>
-            <Link href="#stats" className="font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:text-primary">
-              About
-            </Link>
+          <div className="hidden items-center justify-center gap-2 md:flex">
+            {[
+              { href: "#features", label: "Features" },
+              { href: "#how-it-works", label: "How it Works" },
+              { href: "#stats", label: "About" },
+            ].map((l) => (
+              <Link key={l.href} href={l.href} className={NAV_PILL}>
+                {l.label}
+              </Link>
+            ))}
           </div>
 
           <div className="flex min-w-0 items-center justify-end gap-4">
-            <Link href="/login" className="hidden font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground sm:inline">
+            <Link
+              href="/login"
+              className="hidden whitespace-nowrap rounded-full border border-primary/40 px-3 py-1.5 font-mono text-xs uppercase tracking-widest text-primary transition-colors hover:bg-primary/10 sm:inline"
+            >
               Log In
             </Link>
             <Link
