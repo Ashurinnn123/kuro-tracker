@@ -23,7 +23,10 @@ export async function GET(request: NextRequest) {
     if (!["manga", "manhwa", "light_novel"].includes(type)) {
       return NextResponse.json({ error: "bad type" }, { status: 400 })
     }
-    const page = Number(sp.get("page") ?? "1")
+    // Bad/zero page used to reach exploreList, throw, and log as a server error
+    // while still returning 200. Clamp it here instead.
+    const rawPage = Number(sp.get("page") ?? "1")
+    const page = Number.isInteger(rawPage) && rawPage >= 1 && rawPage <= 10 ? rawPage : 1
     const search = sp.get("search")?.slice(0, 80) || undefined
     const genres = sp.getAll("genre").map((g) => g.slice(0, 40)).slice(0, 6)
     const tag = sp.get("tag")?.slice(0, 60) || undefined
