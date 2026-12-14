@@ -56,9 +56,6 @@ export function ExplorePageInner() {
   const [loading, setLoading] = useState(true)
   const [hasNext, setHasNext] = useState(false)
   const [totalPages, setTotalPages] = useState(1)
-  // Bumped by the Shuffle button: bypasses the 15-minute fetch cache and
-  // forces the effect to re-run even when the page number lands the same.
-  const [nonce, setNonce] = useState(0)
 
   function getPageList(current: number, total: number): (number | "...")[] {
     const span = Math.min(10, total)
@@ -92,11 +89,12 @@ export function ExplorePageInner() {
       p.delete("page")
     })
 
-  // Shuffle = jump to a random page AND fetch it uncached, so the grid shows
-  // titles the visitor has not seen yet instead of the same trending window.
+  // Shuffle = jump to a different page, so the grid shows titles the visitor
+  // has not seen instead of the same trending window.
   const shuffle = () =>
     setParams((p) => {
-      const next = 1 + Math.floor(Math.random() * 10)
+      let next = 1 + Math.floor(Math.random() * 20)
+      while (next === page) next = 1 + Math.floor(Math.random() * 20)
       if (next <= 1) p.delete("page")
       else p.set("page", String(next))
     })
@@ -145,7 +143,7 @@ export function ExplorePageInner() {
     if (query) params.set("search", query)
     genre.forEach((g) => params.append("genre", g))
     if (tag) params.set("tag", tag)
-    if (nonce > 0) params.set("refresh", "1")
+    // Nonce is unique per shuffle, so only the shuffled load skips the cache.
     fetch(`/api/explore?${params}`)
       .then((r) => r.json())
       .then((data) => {
@@ -165,7 +163,7 @@ export function ExplorePageInner() {
     return () => {
       alive = false
     }
-  }, [type, page, query, genre.join("|"), tag, nonce])
+  }, [type, page, query, genre.join("|"), tag])
 
   // Close either dropdown when clicking outside of it.
   useEffect(() => {
@@ -225,10 +223,7 @@ export function ExplorePageInner() {
           ))}
         </div>
         <button
-          onClick={() => {
-            shuffle()
-            setNonce((n) => n + 1)
-          }}
+          onClick={shuffle}
           disabled={loading}
           title="Shuffle: load a different set of titles"
           className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-40"

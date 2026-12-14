@@ -85,7 +85,7 @@ function mapMedia(item: RawMedia) {
   }
 }
 
-export async function exploreList(mediaType: MediaType, page: number, search?: string, genres?: string[], tag?: string, fresh?: boolean) {
+export async function exploreList(mediaType: MediaType, page: number, search?: string, genres?: string[], tag?: string) {
   if (!Number.isInteger(page) || page < 1) throw new Error("bad page")
   const fallback = async () => {
     // Try Kitsu first (most reliable)
@@ -113,16 +113,7 @@ export async function exploreList(mediaType: MediaType, page: number, search?: s
     const query = `query(${search ? '$s:String,' : ''}$p:Int){Page(perPage:24,page:$p){media(${searchArg}type:MANGA,isAdult:false,${filter}${sort}${genreFilter}${tagFilter}){id title{romaji english} coverImage{large} description(asHtml:false) averageScore format chapters volumes genres tags{name} status}}}`
     const variables: any = { p: page }
     if (search) variables.s = search.trim()
-    const body = JSON.stringify({ query, variables })
-    const res = fresh
-      ? await fetch("https://graphql.anilist.co", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(12000),
-          cache: "no-store",
-          body,
-        })
-      : await anilistFetch(body, 900)
+    const res = await anilistFetch(JSON.stringify({ query, variables }), 900)
     if (!res.ok) throw new Error(`AniList error ${res.status}`)
     const json = await res.json()
     const items = ((json.data?.Page?.media ?? []) as RawMedia[]).map(mapMedia)

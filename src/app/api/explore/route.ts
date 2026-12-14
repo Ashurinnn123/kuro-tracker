@@ -31,10 +31,8 @@ export async function GET(request: NextRequest) {
     const search = sp.get("search")?.slice(0, 80) || undefined
     const genres = sp.getAll("genre").map((g) => g.slice(0, 40)).slice(0, 6)
     const tag = sp.get("tag")?.slice(0, 60) || undefined
-    const fresh = sp.get("refresh") === "1"
-
     try {
-      const items = await exploreList(type, page, search, genres, tag, fresh)
+      const items = await exploreList(type, page, search, genres, tag)
       return NextResponse.json({ items })
     } catch (err) {
       console.error('Explore fallback error:', err)
