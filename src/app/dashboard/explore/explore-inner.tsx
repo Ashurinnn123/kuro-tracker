@@ -35,7 +35,24 @@ const POPULAR_TAGS = [
   "Body Swapping", "Battle Royale", "Archery", "Boxing", "Idol", "Trains",
 ]
 
+// Explore opens on a random window each visit. The last window is remembered so
+// two visits in a row never show the same titles.
+const LAST_PAGE_KEY = "kuro:explore:last-page"
+const MAX_PAGE = 30
+
+function pickRandomPage(): number {
+  const last = Number(sessionStorage.getItem(LAST_PAGE_KEY) ?? 0)
+  let n = 1 + Math.floor(Math.random() * MAX_PAGE)
+  if (n === last) n = (n % MAX_PAGE) + 1
+  sessionStorage.setItem(LAST_PAGE_KEY, String(n))
+  return n
+}
+
 export function ExplorePageInner() {
+  // No page in the URL means a fresh browse: pick a random window once mounted
+  // so the grid is never the same page 1 twice. null = not decided yet.
+  const [randomPage, setRandomPage] = useState<number | null>(null)
+
   // All filter state lives in the URL (?type=&q=&genre=&tag=&page=) so the
   // browser back button restores the exact browse state — no reset to defaults.
   const searchParams = useSearchParams()
@@ -45,10 +62,26 @@ export function ExplorePageInner() {
   const type: MediaType = ["manga", "manhwa", "light_novel"].includes(rawType)
     ? (rawType as MediaType)
     : "manga"
-  const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1)
   const query = searchParams.get("q") ?? ""
   const genre = searchParams.getAll("genre")
   const tag = searchParams.get("tag")
+  // A search or a filter chip is a deliberate narrow-down: those start at page
+  // 1. Only plain browsing gets the random window.
+  const filtered = Boolean(query) || genre.length > 0 || Boolean(tag)
+  const explicitPage = searchParams.get("page")
+  const page: number | null = explicitPage
+    ? Math.max(1, Number(explicitPage) || 1)
+    : filtered
+      ? 1
+      : randomPage
+
+  useEffect(() => {
+    if (explicitPage || filtered) return
+    // sessionStorage is client-only, so the window can only be picked after
+    // mount; SSR renders the skeleton for one frame.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRandomPage(pickRandomPage())
+  }, [explicitPage, filtered])
 
   // Local input state only; committed to the URL on Enter / suggestion click.
   const [search, setSearch] = useState(query)
@@ -91,13 +124,7 @@ export function ExplorePageInner() {
 
   // Shuffle = jump to a different page, so the grid shows titles the visitor
   // has not seen instead of the same trending window.
-  const shuffle = () =>
-    setParams((p) => {
-      let next = 1 + Math.floor(Math.random() * 20)
-      while (next === page) next = 1 + Math.floor(Math.random() * 20)
-      if (next <= 1) p.delete("page")
-      else p.set("page", String(next))
-    })
+  const shuffle = () => setParams((p) => p.set("page", String(pickRandomPage())))
 
   const toggleGenre = (g: string) =>
     setParams((p) => {
@@ -130,20 +157,19 @@ export function ExplorePageInner() {
     router.push(`/dashboard/explore?${params.toString()}`, { scroll: false })
   }
 
-  const setPage = (n: number) =>
-    setParams((p) => {
-      if (n <= 1) p.delete("page")
-      else p.set("page", String(n))
-    })
+  const setPage = (n: number) => setParams((p) => p.set("page", String(n)))
+
+  // Non-null view of page for the callbacks and JSX below.
+  const currentPage = page ?? 1
 
   useEffect(() => {
+    if (page === null) return
     let alive = true
     setLoading(true)
     const params = new URLSearchParams({ type, page: String(page) })
     if (query) params.set("search", query)
     genre.forEach((g) => params.append("genre", g))
     if (tag) params.set("tag", tag)
-    // Nonce is unique per shuffle, so only the shuffled load skips the cache.
     fetch(`/api/explore?${params}`)
       .then((r) => r.json())
       .then((data) => {
@@ -156,7 +182,7 @@ export function ExplorePageInner() {
         setHasNext(hasMore)
         // Window size, not a known total: with more pages available keep ten
         // numbers on screen, otherwise stop at the last page we have.
-        setTotalPages(hasMore ? page + 9 : Math.max(1, page))
+        setTotalPages(hasMore ? currentPage + 9 : currentPage)
       })
       .catch(() => alive && setItems([]))
       .finally(() => alive && setLoading(false))
@@ -399,15 +425,15 @@ export function ExplorePageInner() {
       {!loading && items.length > 0 && (
         <div className="flex flex-wrap items-center justify-center gap-1 pt-4">
           <button
-            disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
+            disabled={currentPage <= 1}
+            onClick={() => setPage(currentPage - 1)}
             className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent"
             aria-label="Previous page"
           >
             «
           </button>
 
-          {getPageList(page, totalPages).map((p, i) =>
+          {getPageList(currentPage, totalPages).map((p, i) =>
             p === "..." ? (
               <span key={`gap-${i}`} className="px-1.5 text-muted-foreground">
                 …
@@ -416,9 +442,9 @@ export function ExplorePageInner() {
               <button
                 key={p}
                 onClick={() => setPage(p)}
-                aria-current={p === page ? "page" : undefined}
+                aria-current={p === currentPage ? "page" : undefined}
                 className={`flex h-9 min-w-9 items-center justify-center rounded-md px-2.5 font-mono text-sm transition-colors ${
-                  p === page
+                  p === currentPage
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:bg-surface hover:text-foreground"
                 }`}
@@ -430,7 +456,7 @@ export function ExplorePageInner() {
 
           <button
             disabled={!hasNext}
-            onClick={() => setPage(page + 1)}
+            onClick={() => setPage(currentPage + 1)}
             className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent"
             aria-label="Next page"
           >
