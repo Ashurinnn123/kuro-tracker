@@ -49,9 +49,10 @@ function pickRandomPage(): number {
 }
 
 export function ExplorePageInner() {
-  // No page in the URL means a fresh browse: pick a random window once mounted
-  // so the grid is never the same page 1 twice. null = not decided yet.
-  const [randomPage, setRandomPage] = useState<number | null>(null)
+  // Window start for plain browsing: a random page picked after mount, so the
+  // grid is never the same set twice. Pager numbers stay 1..10 and count from
+  // this start instead of exposing it. null = not decided yet.
+  const [base, setBase] = useState<number | null>(null)
 
   // All filter state lives in the URL (?type=&q=&genre=&tag=&page=) so the
   // browser back button restores the exact browse state — no reset to defaults.
@@ -68,20 +69,10 @@ export function ExplorePageInner() {
   // A search or a filter chip is a deliberate narrow-down: those start at page
   // 1. Only plain browsing gets the random window.
   const filtered = Boolean(query) || genre.length > 0 || Boolean(tag)
-  const explicitPage = searchParams.get("page")
-  const page: number | null = explicitPage
-    ? Math.max(1, Number(explicitPage) || 1)
-    : filtered
-      ? 1
-      : randomPage
-
-  useEffect(() => {
-    if (explicitPage || filtered) return
-    // sessionStorage is client-only, so the window can only be picked after
-    // mount; SSR renders the skeleton for one frame.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRandomPage(pickRandomPage())
-  }, [explicitPage, filtered])
+  // Page numbers the visitor sees are relative: 1 is wherever this shuffle
+  // started. Only the request uses the absolute AniList page.
+  const relativePage = Math.max(1, Number(searchParams.get("page") ?? "1") || 1)
+  const page: number | null = base === null ? null : base + relativePage - 1
 
   // Local input state only; committed to the URL on Enter / suggestion click.
   const [search, setSearch] = useState(query)
@@ -124,7 +115,10 @@ export function ExplorePageInner() {
 
   // Shuffle = jump to a different page, so the grid shows titles the visitor
   // has not seen instead of the same trending window.
-  const shuffle = () => setParams((p) => p.set("page", String(pickRandomPage())))
+  const shuffle = () => {
+    setBase(pickRandomPage())
+    setParams((p) => p.delete("page"))
+  }
 
   const toggleGenre = (g: string) =>
     setParams((p) => {
@@ -159,8 +153,15 @@ export function ExplorePageInner() {
 
   const setPage = (n: number) => setParams((p) => p.set("page", String(n)))
 
-  // Non-null view of page for the callbacks and JSX below.
-  const currentPage = page ?? 1
+  useEffect(() => {
+    // sessionStorage is client-only, so the window can only be picked after
+    // mount; SSR renders the skeleton for one frame. A search or a filter chip
+    // needs real page numbers, so it starts at the top instead.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBase(filtered ? 1 : pickRandomPage())
+  }, [filtered])
+
+  const currentPage = relativePage
 
   useEffect(() => {
     if (page === null) return
