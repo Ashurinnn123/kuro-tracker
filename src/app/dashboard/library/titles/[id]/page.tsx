@@ -82,7 +82,7 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
     try {
       // Completed = finished reading: snap progress to the last chapter/volume
       const completed = title.status === "completed"
-      await updateTitle(id, {
+      const ok = await updateTitle(id, {
         title: title.title,
         media_type: title.media_type,
         status: title.status,
@@ -96,7 +96,8 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
         tags: title.tags ?? [],
         rating: title.rating
       })
-      setIsEditing(false)
+      // Keep the form open when the save failed so the user's input is not lost.
+      if (ok) setIsEditing(false)
       // Toast is handled by provider
     } catch (e) {
       // Toast is handled by provider

@@ -13,7 +13,7 @@ interface LibraryContextType {
   titles: Title[]
   isLoading: boolean
   addTitle: (title: Omit<Title, "id" | "user_id" | "created_at" | "updated_at">) => Promise<boolean>
-  updateTitle: (id: string, updates: Partial<Omit<Title, "id" | "user_id" | "created_at" | "updated_at">>, opts?: { silent?: boolean }) => Promise<void>
+  updateTitle: (id: string, updates: Partial<Omit<Title, "id" | "user_id" | "created_at" | "updated_at">>, opts?: { silent?: boolean }) => Promise<boolean>
   deleteTitle: (id: string) => Promise<void>
   toggleFavorite: (id: string) => Promise<void>
   bumpChapter: (id: string) => Promise<void>
@@ -115,17 +115,19 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const updateTitle = async (id: string, updates: Partial<Omit<Title, "id" | "user_id" | "created_at" | "updated_at">>, opts?: { silent?: boolean }) => {
-    if (!service) return
+  const updateTitle = async (id: string, updates: Partial<Omit<Title, "id" | "user_id" | "created_at" | "updated_at">>, opts?: { silent?: boolean }): Promise<boolean> => {
+    if (!service) return false
     // Optimistic update
     setTitles(prev => prev.map(t => t.id === id ? { ...t, ...updates } as Title : t))
     try {
       await service.updateTitle(id, updates)
       await refreshTitles() // sync back
       if (!opts?.silent) toast("Title updated")
+      return true
     } catch (e) {
       await refreshTitles() // revert on error
       if (!opts?.silent) toast("Failed to update title", "error")
+      return false
     }
   }
 

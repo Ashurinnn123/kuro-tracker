@@ -42,3 +42,7 @@ next-env.d.ts
 
 # hermes agent workspace
 .hermes/
+
+# Next.js-generated agent rule files (recreated by `next dev`)
+/AGENTS.md
+/CLAUDE.md
