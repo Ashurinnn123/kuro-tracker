@@ -1,39 +1,16 @@
 import Link from "next/link"
 import { BookOpen, Layers } from "lucide-react"
+import { getPublicShelf } from "@/lib/public-shelf"
 
-interface ShelfTitle {
-  title: string
-  media_type: string
-  cover_url: string | null
-  status: string
-  rating: number | null
-}
-
-// Public read-only shelf page. Data comes from the public-shelf API,
-// which only answers when the owner opted in.
+// Public read-only shelf page. Data comes straight from the shared shelf
+// query (safe-column view), not a self-fetch to an absolute URL.
 export default async function PublicProfilePage({
   params,
 }: {
   params: Promise<{ username: string }>
 }) {
   const { username } = await params
-
-  let data: {
-    name?: string | null
-    avatarUrl?: string | null
-    titles?: ShelfTitle[]
-    error?: string
-  } | null = null
-
-  try {
-    const origin = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
-    const res = await fetch(`${origin}/api/public-shelf/${encodeURIComponent(username)}`, {
-      cache: "no-store",
-    })
-    data = res.ok ? await res.json() : null
-  } catch {
-    data = null
-  }
+  const data = await getPublicShelf(username)
 
   return (
     <div className="halftone-bg min-h-screen w-full bg-background px-4 py-12">
@@ -52,7 +29,7 @@ export default async function PublicProfilePage({
           </Link>
         </div>
 
-        {!data || !data.titles ? (
+        {!data ? (
           <div className="rounded-2xl border border-border bg-surface p-10 text-center">
             <h1 className="font-serif text-2xl italic">Shelf not found</h1>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -83,16 +60,18 @@ export default async function PublicProfilePage({
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
               {data.titles.map((t) => (
-                <Link
+                <a
                   key={t.title + t.media_type}
-                  href="/"
-                  onClick={(e) => e.preventDefault()}
+                  href={`https://anilist.co/search/manga?search=${encodeURIComponent(t.title)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`Search "${t.title}" on AniList`}
                   className="group overflow-hidden rounded-lg border border-border bg-surface transition-transform hover:-translate-y-0.5"
                 >
                   <div className="aspect-[2/3] w-full overflow-hidden bg-background">
                     {t.cover_url ? (
                       // eslint-disable-next-line @next/next/no-img-element -- external CDN cover
-                      <img src={t.cover_url} alt={t.title} className="w-full h-full object-cover" />
+                      <img src={t.cover_url} alt={t.title} className="h-full w-full object-cover" />
                     ) : (
                       <div className="flex h-full items-center justify-center p-2 text-center text-xs text-muted-foreground">
                         {t.title}
@@ -105,7 +84,7 @@ export default async function PublicProfilePage({
                       {t.status.replace("_", " ")}
                     </p>
                   </div>
-                </Link>
+                </a>
               ))}
             </div>
 
