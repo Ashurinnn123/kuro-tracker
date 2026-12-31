@@ -10,8 +10,11 @@ import { UserAvatar } from "@/components/ui/user-avatar"
 export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
   const [showProfile, setShowProfile] = useState(false)
   const [showNotifications, setShowNotifications] = useState(false)
-  const [user, setUser] = useState<{ name: string; email: string; avatarUrl: string | null } | null>(null)
-  const [dismissed, setDismissed] = useState(false)
+  const [user, setUser] = useState<{ id: string; name: string; email: string; avatarUrl: string | null } | null>(null)
+  // Read notification ids are persisted per account; component state alone
+  // made "Mark all as read" revert after every refresh.
+  const [readIds, setReadIds] = useState<Set<string>>(new Set())
+  const [readReady, setReadReady] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   // Until the profile fetch resolves, render a placeholder instead of the
   // "Guest" fallback — a real session is guaranteed by the middleware here.
@@ -31,15 +34,52 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
           .eq("id", u.id)
           .maybeSingle()
         setUser({
+          id: u.id,
           name: data?.full_name || u.email?.split("@")[0] || "User",
           email: u.email ?? "",
           avatarUrl: data?.avatar_url ?? null,
         })
+        try {
+          const raw = window.localStorage.getItem(`kuro:notif-read:${u.id}`)
+          setReadIds(new Set<string>(raw ? (JSON.parse(raw) as string[]) : []))
+        } catch {
+          setReadIds(new Set())
+        }
+        setReadReady(true)
       })
       .catch(() => {
         // keep the placeholder; middleware still guards the route
+        setReadReady(true)
       })
       .finally(() => setAuthReady(true))
+  }
+
+  // Persist the read set. Capped so per-title reminder ids can't grow storage
+  // forever; the newest entries are the ones that matter.
+  const persistRead = (next: Set<string>) => {
+    setReadIds(new Set(next))
+    if (!user?.id) return
+    try {
+      window.localStorage.setItem(
+        `kuro:notif-read:${user.id}`,
+        JSON.stringify([...next].slice(-200))
+      )
+    } catch {
+      // storage full/blocked: read state still works for this session
+    }
+  }
+
+  const markOneRead = (id: string) => {
+    if (readIds.has(id)) return
+    const next = new Set(readIds)
+    next.add(id)
+    persistRead(next)
+  }
+
+  const markAllRead = () => {
+    const next = new Set(readIds)
+    notifications.forEach((n) => next.add(n.id))
+    persistRead(next)
   }
 
   useEffect(() => {
@@ -128,7 +168,7 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
     return items.slice(0, 6)
   }, [titles])
 
-  const unreadCount = dismissed ? 0 : notifications.length
+  const unreadCount = readReady ? notifications.filter((n) => !readIds.has(n.id)).length : 0
 
   return (
     <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-x-4 border-b border-border bg-background px-4 shadow-sm sm:gap-x-6 sm:px-6 lg:px-8">
@@ -196,12 +236,12 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
                           type="button"
                           onClick={() => {
                             setShowNotifications(false)
-                            setDismissed(true)
+                            markOneRead(n.id)
                             router.push(n.href)
                           }}
                           className="flex gap-3 text-sm w-full text-left hover:bg-muted/50 rounded-md p-1 -m-1 transition-colors"
                         >
-                          <div className={`mt-1 h-2 w-2 rounded-full shrink-0 ${n.unread && !dismissed ? "bg-primary" : "bg-transparent border border-border"}`} />
+                          <div className={`mt-1 h-2 w-2 rounded-full shrink-0 ${n.unread && !readIds.has(n.id) ? "bg-primary" : "bg-transparent border border-border"}`} />
                           <div>
                             <p className="font-medium text-foreground text-xs">{n.title}</p>
                             <p className="text-muted-foreground text-xs mt-0.5">{n.body}</p>
@@ -210,11 +250,11 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
                       ))}
                     </div>
                   )}
-                  {notifications.length > 0 && (
+                  {unreadCount > 0 && (
                     <Button
                       variant="outline"
                       className="w-full mt-4 text-xs h-8"
-                      onClick={() => setDismissed(true)}
+                      onClick={markAllRead}
                     >
                       Mark all as read
                     </Button>
