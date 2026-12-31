@@ -92,24 +92,37 @@ function mapMedia(item: RawMedia) {
   }
 }
 
-export async function exploreList(mediaType: MediaType | "all", page: number, search?: string, genres?: string[], tag?: string) {
+export interface ExplorePageInfo {
+  hasNextPage: boolean
+  lastPage: number | null
+}
+
+export interface ExploreListResult {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  items: any[]
+  pageInfo: ExplorePageInfo
+}
+
+export async function exploreList(mediaType: MediaType | "all", page: number, search?: string, genres?: string[], tag?: string): Promise<ExploreListResult> {
   if (!Number.isInteger(page) || page < 1) throw new Error("bad page")
-  const fallback = async () => {
+  const noPage: ExplorePageInfo = { hasNextPage: false, lastPage: null }
+  const fallback = async (): Promise<ExploreListResult> => {
     // Global ("all") search is AniList-only; type-specific fallbacks would
     // mislabel formats, so return empty rather than wrong-type results.
-    if (mediaType === "all") return []
+    if (mediaType === "all") return { items: [], pageInfo: { ...noPage, lastPage: 1 } }
     // Try Kitsu first (most reliable)
     try {
       const kitsu = await kitsuExplore(mediaType, page, search)
-      if (kitsu.length > 0) return kitsu
+      if (kitsu.length > 0) return { items: kitsu, pageInfo: { hasNextPage: kitsu.length >= 20, lastPage: null } }
     } catch {}
     console.warn("Kitsu failed, trying Jikan fallback")
     try {
       const jikan = await jikanExplore(mediaType, page, search, genres)
-      if (jikan.length > 0) return jikan
+      if (jikan.length > 0) return { items: jikan, pageInfo: { hasNextPage: jikan.length >= 20, lastPage: null } }
     } catch {}
     console.warn("Jikan failed, using MangaDex fallback")
-    return await mangaDexExplore(mediaType, page, search)
+    const md = await mangaDexExplore(mediaType, page, search)
+    return { items: md, pageInfo: { hasNextPage: md.length >= 20, lastPage: null } }
   }
   try {
     const filter = mediaType === "all" ? "" : FILTERS[mediaType] || FILTERS.manga
@@ -120,17 +133,25 @@ export async function exploreList(mediaType: MediaType | "all", page: number, se
         : ""
     const tagFilter = tag ? `,tag_in:[${JSON.stringify(tag)}]` : ""
     const searchArg = search ? `search:$s,` : ""
-    const query = `query(${search ? '$s:String,' : ''}$p:Int){Page(perPage:24,page:$p){media(${searchArg}type:MANGA,isAdult:false,${filter}${sort}${genreFilter}${tagFilter}){id title{romaji english} coverImage{large} description(asHtml:false) averageScore format chapters volumes genres tags{name} status countryOfOrigin}}}`
+    const query = `query(${search ? '$s:String,' : ''}$p:Int){Page(perPage:24,page:$p){pageInfo{hasNextPage lastPage}media(${searchArg}type:MANGA,isAdult:false,${filter}${sort}${genreFilter}${tagFilter}){id title{romaji english} coverImage{large} description(asHtml:false) averageScore format chapters volumes genres tags{name} status countryOfOrigin}}}`
     const variables: any = { p: page }
     if (search) variables.s = search.trim()
     const res = await anilistFetch(JSON.stringify({ query, variables }), 900)
     if (!res.ok) throw new Error(`AniList error ${res.status}`)
     const json = await res.json()
-    const items = ((json.data?.Page?.media ?? []) as RawMedia[]).map(mapMedia)
+    const pageData = json.data?.Page
+    const items = ((pageData?.media ?? []) as RawMedia[]).map(mapMedia)
     if (items.length === 0) {
       return await fallback()
     }
-    return items
+    const pi = pageData?.pageInfo
+    return {
+      items,
+      pageInfo: {
+        hasNextPage: Boolean(pi?.hasNextPage),
+        lastPage: typeof pi?.lastPage === "number" ? pi.lastPage : null,
+      },
+    }
   } catch (e) {
     console.warn("AniList failed", e)
     return await fallback()

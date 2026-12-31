@@ -148,6 +148,18 @@ export function ExplorePageInner() {
       p.delete("page")
     })
 
+  // Escape hatch for an empty filtered grid: clears the committed query and
+  // every filter chip in one action (the pager is hidden on empty results).
+  const resetFilters = () => {
+    setSearch("")
+    setParams((p) => {
+      p.delete("q")
+      p.delete("genre")
+      p.delete("tag")
+      p.delete("page")
+    })
+  }
+
   const setTag = (t: string | null) =>
     setParams((p) => {
       if (t) p.set("tag", t)
@@ -191,13 +203,24 @@ export function ExplorePageInner() {
         if (!alive) return
         const next: ExploreItem[] = data.items ?? []
         setItems(next)
-        // A full page means more exist. 24 is the AniList page size; the older
-        // 20 matched Kitsu and hid the Next button on a full AniList page.
-        const hasMore = next.length >= 20
+        // Server pageInfo is authoritative (AniList returns hasNextPage and
+        // lastPage). The length heuristic only covers fallback payloads.
+        const hasMore: boolean =
+          typeof data.pageInfo?.hasNextPage === "boolean"
+            ? data.pageInfo.hasNextPage
+            : next.length >= 20
         setHasNext(hasMore)
-        // Window size, not a known total: with more pages available keep ten
-        // numbers on screen, otherwise stop at the last page we have.
-        setTotalPages(hasMore ? currentPage + 9 : currentPage)
+        if (filtered) {
+          // Deliberate search/filter: AniList's page 1 pageInfo.lastPage is
+          // inflated (it reports the global 5000 cap), so never trust the
+          // total here. Use a small sliding window; hasNextPage disables Next
+          // at the real end and the empty state offers a way back.
+          setTotalPages(hasMore ? currentPage + 4 : currentPage)
+        } else {
+          // Random browse window: ten relative numbers, stop at the last page
+          // we actually have.
+          setTotalPages(hasMore ? currentPage + 9 : currentPage)
+        }
       })
       .catch(() => alive && setItems([]))
       .finally(() => alive && setLoading(false))
@@ -413,7 +436,27 @@ export function ExplorePageInner() {
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
       ) : items.length === 0 ? (
-        <p className="py-16 text-center text-muted-foreground">No results.</p>
+        <div className="flex flex-col items-center gap-4 py-16 text-center">
+          <p className="text-muted-foreground">No results.</p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {currentPage > 1 && (
+              <button
+                onClick={() => setPage(1)}
+                className="rounded-md border border-border px-4 py-2 font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+              >
+                Back to page 1
+              </button>
+            )}
+            {filtered && (
+              <button
+                onClick={resetFilters}
+                className="rounded-md border border-border px-4 py-2 font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+              >
+                Clear search &amp; filters
+              </button>
+            )}
+          </div>
+        </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
           {items.map((item) => (

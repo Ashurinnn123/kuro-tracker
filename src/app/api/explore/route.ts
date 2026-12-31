@@ -32,14 +32,17 @@ export async function GET(request: NextRequest) {
     const genres = sp.getAll("genre").map((g) => g.slice(0, 40)).slice(0, 6)
     const tag = sp.get("tag")?.slice(0, 60) || undefined
     try {
-      const items = await exploreList(type, page, search, genres, tag)
-      return NextResponse.json({ items })
+      const { items, pageInfo } = await exploreList(type, page, search, genres, tag)
+      return NextResponse.json({ items, pageInfo })
     } catch (err) {
       console.error('Explore fallback error:', err)
-      return NextResponse.json({ items: [] })
+      return NextResponse.json({
+        items: [],
+        pageInfo: { hasNextPage: false, lastPage: 1 },
+      })
     }
   } catch (err) {
     console.error('Unhandled error in explore route:', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return NextResponse.json({ error: "Internal error" }, { status: 500 })
   }
 }
