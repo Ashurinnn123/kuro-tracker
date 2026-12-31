@@ -207,13 +207,16 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
 
   // Where-to-read deep links. MangaDex/AniList go straight to the title page
   // when an id resolves; WestManga's SPA search lives at /contents?q=.
+  const isLightNovel = title.media_type === "light_novel"
   const q = encodeURIComponent(title.title)
   const westmangaUrl = `https://v1.westmanga.top/contents?q=${q}`
   const mangaDexUrl = mangaDexId
     ? `https://mangadex.org/title/${mangaDexId}`
     : `https://mangadex.org/search?q=${q}`
   const anilistUrl = anilistId ? `https://anilist.co/manga/${anilistId}` : null
-  const novelUpdatesUrl = `https://novelupdates.com/?s=${q}`
+  // NU's working keyword search is the Series Finder `sh` param; the old
+  // apex-domain `?s=` WordPress search returned "page not found".
+  const novelUpdatesUrl = `https://www.novelupdates.com/series-finder/?sf=1&sh=${q}&sort=srank&order=asc`
 
   return (
     <div className="max-w-5xl mx-auto pb-12 space-y-6">
@@ -387,55 +390,60 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
               </Card>
             )}
 
-            {/* Where to read — external links */}
+            {/* Where to read — sources are scoped by media type:
+                comics (manga/manhwa) get comic aggregators, LNs get NU only. */}
             <Card>
               <CardContent className="p-6 space-y-3">
                 <div className="flex items-center gap-2">
                   <BookOpen className="h-4 w-4 text-primary" />
                   <h3 className="font-serif text-base italic tracking-tight">Where to Read</h3>
-                </div>
-                <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
-                  Continue reading on external sites
-                </p>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <a
-                    href={westmangaUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Search this title on WestManga"
-                    className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 font-mono text-xs uppercase tracking-widest text-primary-foreground transition-opacity hover:opacity-90"
-                  >
-                    WestManga <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                  <a
-                    href={mangaDexUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={mangaDexId ? "Open the MangaDex title page" : "Search this title on MangaDex"}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-4 py-2 font-mono text-xs uppercase tracking-widest hover:bg-surface-2"
-                  >
-                    MangaDex <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
                   {anilistUrl && (
                     <a
                       href={anilistUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       title="Open the AniList entry"
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-4 py-2 font-mono text-xs uppercase tracking-widest hover:bg-surface-2"
+                      className="ml-auto inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground transition-colors hover:text-primary"
                     >
-                      AniList <ExternalLink className="h-3.5 w-3.5" />
+                      AniList <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
-                  {title.media_type === "light_novel" && (
+                </div>
+                <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+                  {isLightNovel ? "Light novel translations & releases" : "Continue reading on external sites"}
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {isLightNovel ? (
                     <a
                       href={novelUpdatesUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-4 py-2 font-mono text-xs uppercase tracking-widest hover:bg-surface-2"
+                      title="Search this title on NovelUpdates"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 font-mono text-xs uppercase tracking-widest text-primary-foreground transition-opacity hover:opacity-90"
                     >
                       NovelUpdates <ExternalLink className="h-3.5 w-3.5" />
                     </a>
+                  ) : (
+                    <>
+                      <a
+                        href={westmangaUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Search this title on WestManga"
+                        className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 font-mono text-xs uppercase tracking-widest text-primary-foreground transition-opacity hover:opacity-90"
+                      >
+                        WestManga <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                      <a
+                        href={mangaDexUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={mangaDexId ? "Open the MangaDex title page" : "Search this title on MangaDex"}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-4 py-2 font-mono text-xs uppercase tracking-widest hover:bg-surface-2"
+                      >
+                        MangaDex <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </>
                   )}
                 </div>
               </CardContent>
