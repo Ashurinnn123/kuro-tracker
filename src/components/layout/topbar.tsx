@@ -162,12 +162,21 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
                 setShowNotifications(!showNotifications)
               }}
             >
-              <span className="sr-only">View notifications</span>
-              <Bell className="h-6 w-6" aria-hidden="true" />
-              {/* Notification badge dot — only when there are unread items */}
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-2 h-2 w-2 rounded-full bg-primary" />
-              )}
+              <span className="sr-only">
+                {unreadCount > 0 ? `View notifications, ${unreadCount} unread` : "View notifications"}
+              </span>
+              {/* Icon-sized anchor: the button's negative-margin hit area
+                  collapses the outer relative box, so the dot must anchor to
+                  the bell wrapper itself. */}
+              <span className="relative inline-flex">
+                <Bell className="h-6 w-6" aria-hidden="true" />
+                {unreadCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-primary ring-2 ring-background"
+                  />
+                )}
+              </span>
             </Button>
             
             {showNotifications && (
