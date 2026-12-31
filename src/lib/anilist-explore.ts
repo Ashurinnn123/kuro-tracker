@@ -59,6 +59,7 @@ function mapMedia(item: RawMedia) {
   return {
     id: item.id,
     title: item.title.romaji || item.title.english || "?",
+    englishTitle: item.title.english || null,
     mediaType: resolveMediaType(item),
     imageUrl: item.coverImage?.large || "",
     bannerUrl: item.bannerImage || null,

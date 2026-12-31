@@ -8,10 +8,14 @@ import { Button } from "@/components/ui/button"
 import { useLibrary } from "@/components/library/library-provider"
 import { MediaType } from "@/lib/types"
 import { AddToLibraryDialog } from "./add-to-library-dialog"
+import { findLibraryTitle } from "@/lib/library-match"
+import { STATUS_META } from "@/lib/constants"
 
 interface ExploreMedia {
   id: number
   title: string
+  englishTitle?: string | null
+  mediaType?: MediaType
   imageUrl: string
   bannerUrl: string | null
   description: string | null
@@ -84,8 +88,10 @@ export default function ExploreDetailPage({ params }: { params: Promise<{ id: st
     )
   }
 
-  const inLibrary = titles.some((t) => t.title.toLowerCase() === media.title.toLowerCase())
   const inferred = inferMediaType(media)
+  // Normalized exact match (case/punctuation/accent insensitive, romaji + english)
+  const libraryTitle = findLibraryTitle(titles, [media.title, media.englishTitle], inferred)
+  const libraryStatus = libraryTitle ? STATUS_META[libraryTitle.status].label : null
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-12">
@@ -95,21 +101,24 @@ export default function ExploreDetailPage({ params }: { params: Promise<{ id: st
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <h1 className="min-w-0 flex-1 truncate font-serif text-2xl italic tracking-tight">{media.title}</h1>
-        <Button
-          onClick={() => setAddOpen(true)}
-          disabled={inLibrary || libLoading}
-          className="font-mono text-xs uppercase tracking-widest"
-        >
-          {inLibrary ? (
-            <>
-              <Check className="mr-2 h-4 w-4" /> In Library
-            </>
-          ) : (
-            <>
-              <Plus className="mr-2 h-4 w-4" /> Add to Library
-            </>
-          )}
-        </Button>
+        {libraryTitle ? (
+          <Button
+            onClick={() => router.push(`/dashboard/library/titles/${libraryTitle.id}`)}
+            variant="outline"
+            className="border-primary/60 font-mono text-xs uppercase tracking-widest text-primary hover:border-primary"
+            title={`Buka di Library (${libraryStatus})`}
+          >
+            <Check className="mr-1 h-4 w-4" /> In Library · {libraryStatus}
+          </Button>
+        ) : (
+          <Button
+            onClick={() => setAddOpen(true)}
+            disabled={libLoading}
+            className="font-mono text-xs uppercase tracking-widest"
+          >
+            <Plus className="mr-1 h-4 w-4" /> Add to Library
+          </Button>
+        )}
       </div>
 
       {/* Banner + info */}
@@ -176,15 +185,28 @@ export default function ExploreDetailPage({ params }: { params: Promise<{ id: st
         <section className="space-y-3">
           <h2 className="border-b-2 border-primary pb-1 font-serif text-lg italic tracking-tight">Related Titles</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
-            {media.relations.map((rel) => (
+            {media.relations.map((rel) => {
+              const relMatch = findLibraryTitle(
+                titles,
+                [rel.title, rel.englishTitle],
+                rel.mediaType ?? inferMediaType(rel)
+              )
+              const relStatus = relMatch ? STATUS_META[relMatch.status] : null
+              return (
               <Link
                 key={`${rel.relation}-${rel.id}`}
                 href={`/dashboard/explore/${rel.id}`}
-                className="group overflow-hidden rounded-lg border border-border bg-surface transition-transform hover:-translate-y-0.5"
+                className={`group overflow-hidden rounded-lg border bg-surface transition-transform hover:-translate-y-0.5 ${relMatch ? "border-primary/70 ring-1 ring-primary/30" : "border-border"}`}
               >
-                <div className="overflow-hidden bg-background">
+                <div className="relative overflow-hidden bg-background">
                   {/* eslint-disable-next-line @next/next/no-img-element -- external CDN cover */}
                   <img src={rel.imageUrl} alt={rel.title} loading="lazy" className="w-full h-auto" />
+                  {relStatus && (
+                    <span className={`absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest shadow-sm ${relStatus.colorClass}`}>
+                      <Check className="h-2.5 w-2.5" strokeWidth={3.5} aria-hidden="true" />
+                      {relStatus.label}
+                    </span>
+                  )}
                 </div>
                 <div className="p-2">
                   <p className="truncate text-xs font-medium">{rel.title}</p>
@@ -193,7 +215,8 @@ export default function ExploreDetailPage({ params }: { params: Promise<{ id: st
                   </p>
                 </div>
               </Link>
-            ))}
+              )
+            })}
           </div>
         </section>
       )}
@@ -203,24 +226,39 @@ export default function ExploreDetailPage({ params }: { params: Promise<{ id: st
         <section className="space-y-3">
           <h2 className="border-b-2 border-primary pb-1 font-serif text-lg italic tracking-tight">Recommended</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
-            {media.recommendations.map((rec) => (
+            {media.recommendations.map((rec) => {
+              const recMatch = findLibraryTitle(
+                titles,
+                [rec.title, rec.englishTitle],
+                rec.mediaType ?? inferMediaType(rec)
+              )
+              const recStatus = recMatch ? STATUS_META[recMatch.status] : null
+              return (
               <Link
                 key={rec.id}
                 href={`/dashboard/explore/${rec.id}`}
-                className="group overflow-hidden rounded-lg border border-border bg-surface transition-transform hover:-translate-y-0.5"
+                className={`group overflow-hidden rounded-lg border bg-surface transition-transform hover:-translate-y-0.5 ${recMatch ? "border-primary/70 ring-1 ring-primary/30" : "border-border"}`}
               >
-                <div className="overflow-hidden bg-background">
+                <div className="relative overflow-hidden bg-background">
                   {/* eslint-disable-next-line @next/next/no-img-element -- external CDN cover */}
                   <img src={rec.imageUrl} alt={rec.title} loading="lazy" className="w-full h-auto" />
+                  {recStatus && (
+                    <span className={`absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest shadow-sm ${recStatus.colorClass}`}>
+                      <Check className="h-2.5 w-2.5" strokeWidth={3.5} aria-hidden="true" />
+                      {recStatus.label}
+                    </span>
+                  )}
                 </div>
                 <div className="p-2">
                   <p className="truncate text-xs font-medium">{rec.title}</p>
                   <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
                     {rec.score != null ? `${rec.score}%` : "—"}
+                    {recMatch ? ` · Ch ${recMatch.current_chapter}` : ""}
                   </p>
                 </div>
               </Link>
-            ))}
+              )
+            })}
           </div>
         </section>
       )}

@@ -6,10 +6,14 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { Search, Loader2, ChevronDown, Check, RefreshCw } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { MediaType } from "@/lib/types"
+import { useLibrary } from "@/components/library/library-provider"
+import { findLibraryTitle } from "@/lib/library-match"
+import { STATUS_META } from "@/lib/constants"
 
 interface ExploreItem {
   id: number
   title: string
+  englishTitle?: string | null
   imageUrl: string
   score: number | null
   format: string | null
@@ -65,6 +69,7 @@ export function ExplorePageInner() {
   // browser back button restores the exact browse state — no reset to defaults.
   const searchParams = useSearchParams()
   const router = useRouter()
+  const { titles: libraryTitles } = useLibrary()
 
   const rawType = searchParams.get("type") ?? "manga"
   const type: MediaType = ["manga", "manhwa", "light_novel"].includes(rawType)
@@ -408,7 +413,13 @@ export function ExplorePageInner() {
               <p className="px-2 pb-1 pt-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
                 Suggestions
               </p>
-              {suggests.map((s) => (
+              {suggests.map((s) => {
+                const match = findLibraryTitle(
+                  libraryTitles,
+                  [s.title, s.englishTitle],
+                  s.mediaType
+                )
+                return (
                 <Link
                   key={s.id}
                   href={`/dashboard/explore/${s.id}`}
@@ -417,14 +428,21 @@ export function ExplorePageInner() {
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- external CDN cover */}
                   <img src={s.imageUrl} alt="" className="h-14 w-10 shrink-0 rounded object-cover" />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-sm">{s.title}</p>
                     <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
                       {s.score != null ? `${s.score}%` : "—"} · {s.mediaType ? TYPE_BADGE[s.mediaType] : (s.format ?? "?")}
                     </p>
                   </div>
+                  {match && (
+                    <span className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest ${STATUS_META[match.status].colorClass}`}>
+                      <Check className="h-2.5 w-2.5" strokeWidth={3} aria-hidden="true" />
+                      {STATUS_META[match.status].label}
+                    </span>
+                  )}
                 </Link>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>
@@ -459,11 +477,22 @@ export function ExplorePageInner() {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
-          {items.map((item) => (
+          {items.map((item) => {
+            // Fall back to the active browse tab type for sources whose
+            // mapper does not return mediaType (global search always has it).
+            const itemType = item.mediaType ?? (query ? undefined : type)
+            const libraryTitle = findLibraryTitle(
+              libraryTitles,
+              [item.title, item.englishTitle],
+              itemType
+            )
+            const statusMeta = libraryTitle ? STATUS_META[libraryTitle.status] : null
+            return (
             <Link
               key={item.id}
               href={`/dashboard/explore/${item.id}`}
-              className="group overflow-hidden rounded-lg border border-border bg-surface transition-transform hover:-translate-y-0.5"
+              title={statusMeta ? `Di library (${statusMeta.label})` : item.title}
+              className={`group overflow-hidden rounded-lg border bg-surface transition-transform hover:-translate-y-0.5 ${libraryTitle ? "border-primary/70 ring-1 ring-primary/30" : "border-border"}`}
             >
               <div className="relative overflow-hidden bg-background">
                 {/* eslint-disable-next-line @next/next/no-img-element -- external CDN cover */}
@@ -473,15 +502,23 @@ export function ExplorePageInner() {
                     {TYPE_BADGE[item.mediaType]}
                   </span>
                 )}
+                {statusMeta && (
+                  <span className={`absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest shadow-sm ${statusMeta.colorClass}`}>
+                    <Check className="h-2.5 w-2.5" strokeWidth={3.5} aria-hidden="true" />
+                    {statusMeta.label}
+                  </span>
+                )}
               </div>
               <div className="p-2">
                 <p className="truncate text-xs font-medium">{item.title}</p>
-                <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+                <p className="truncate font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
                   {item.score != null ? `${item.score}%` : "—"}
+                  {libraryTitle ? ` · Ch ${libraryTitle.current_chapter}` : ""}
                 </p>
               </div>
             </Link>
-          ))}
+            )
+          })}
         </div>
       )}
 
