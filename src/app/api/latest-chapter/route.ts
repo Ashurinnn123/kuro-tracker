@@ -9,7 +9,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
-import { mangadexAddress, mdGet } from "@/lib/mangadex"
+import { mdGetJson } from "@/lib/mangadex"
 
 export const runtime = "nodejs"
 export const maxDuration = 30
@@ -39,21 +39,16 @@ async function fetchJson(url: string, opts: RequestInit = {}, timeoutMs = 10000)
 }
 
 async function fromMangaDex(title: string): Promise<LatestResult | null> {
-  const address = await mangadexAddress()
-  if (!address) return null
-
-  const search = await mdGet(
-    `/manga?title=${encodeURIComponent(title)}&limit=1&contentRating%5B%5D=safe&contentRating%5B%5D=suggestive&contentRating%5B%5D=erotica`,
-    address
+  const search = await mdGetJson(
+    `/manga?title=${encodeURIComponent(title)}&limit=1&contentRating%5B%5D=safe&contentRating%5B%5D=suggestive&contentRating%5B%5D=erotica`
   )
   const manga = search?.data?.[0]
   if (!manga) return null
 
   const status = manga.attributes.status === "completed" ? "completed" : "ongoing"
 
-  const feed = await mdGet(
-    `/manga/${manga.id}/feed?limit=1&order%5Bchapter%5D=desc&includeExternalUrl=0&contentRating%5B%5D=safe&contentRating%5B%5D=suggestive&contentRating%5B%5D=erotica`,
-    address
+  const feed = await mdGetJson(
+    `/manga/${manga.id}/feed?limit=1&order%5Bchapter%5D=desc&includeExternalUrl=0&contentRating%5B%5D=safe&contentRating%5B%5D=suggestive&contentRating%5B%5D=erotica`
   )
   const chapterNum = feed?.data?.[0]?.attributes?.chapter
   const chapters = chapterNum != null ? Math.floor(parseFloat(chapterNum)) : null
@@ -64,7 +59,7 @@ async function fromMangaDex(title: string): Promise<LatestResult | null> {
     status,
     // ISO timestamp of the newest chapter upload on MangaDex
     latest_uploaded_at: manga.attributes.latestUploadedChapter
-      ? (await mdGet(`/chapter/${manga.attributes.latestUploadedChapter}`, address))?.data?.attributes
+      ? (await mdGetJson(`/chapter/${manga.attributes.latestUploadedChapter}`))?.data?.attributes
           ?.readableAt ?? null
       : null,
     // Collect English alt titles for the MangaUpdates alias retry

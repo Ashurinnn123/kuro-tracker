@@ -39,7 +39,25 @@ export async function mangadexAddress(): Promise<string | null> {
   return mdAddress
 }
 
-export function mdGet(pathAndQuery: string, address: string): Promise<any> {
+// Pinned raw-TLS fallback for networks whose DNS poisons api.mangadex.org.
+// Normal fetch is tried first: it is faster and is what works on Vercel,
+// where the raw-IP + SNI path can be reset by the egress network.
+export async function mdGetJson(pathAndQuery: string): Promise<any | null> {
+  try {
+    const res = await fetch(`https://api.mangadex.org${pathAndQuery}`, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(12000),
+    })
+    if (res.ok) return await res.json()
+  } catch {
+    // fall through to the DNS-pinned path
+  }
+  const address = await mangadexAddress()
+  if (!address) return null
+  return mdGet(pathAndQuery, address)
+}
+
+function mdGet(pathAndQuery: string, address: string): Promise<any> {
   return new Promise((resolve) => {
     const req = https.get(
       {
@@ -88,11 +106,8 @@ export interface MangaDexManga {
 // Up to 8 search hits; the caller picks the exact title match. Loose fuzzy
 // first-hit matching deep-linked "Naruto" to "Renge to Naruto!", so we scan.
 export async function searchMangaDex(title: string): Promise<MangaDexManga[]> {
-  const address = await mangadexAddress()
-  if (!address) return []
-  const search = await mdGet(
-    `/manga?title=${encodeURIComponent(title)}&limit=8&${CONTENT_RATINGS}`,
-    address
+  const search = await mdGetJson(
+    `/manga?title=${encodeURIComponent(title)}&limit=8&${CONTENT_RATINGS}`
   )
   return (search?.data ?? []) as MangaDexManga[]
 }
