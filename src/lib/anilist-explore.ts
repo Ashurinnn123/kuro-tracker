@@ -48,10 +48,17 @@ interface RawMedia {
   countryOfOrigin?: string | null
 }
 
+function resolveMediaType(item: RawMedia): MediaType {
+  if (item.format === "NOVEL") return "light_novel"
+  if (item.countryOfOrigin === "KR" || item.countryOfOrigin === "CN") return "manhwa"
+  return "manga"
+}
+
 function mapMedia(item: RawMedia) {
   return {
     id: item.id,
     title: item.title.romaji || item.title.english || "?",
+    mediaType: resolveMediaType(item),
     imageUrl: item.coverImage?.large || "",
     bannerUrl: item.bannerImage || null,
     // Strip HTML tags from AniList descriptions (asHtml:false keeps <br>).
@@ -85,9 +92,12 @@ function mapMedia(item: RawMedia) {
   }
 }
 
-export async function exploreList(mediaType: MediaType, page: number, search?: string, genres?: string[], tag?: string) {
+export async function exploreList(mediaType: MediaType | "all", page: number, search?: string, genres?: string[], tag?: string) {
   if (!Number.isInteger(page) || page < 1) throw new Error("bad page")
   const fallback = async () => {
+    // Global ("all") search is AniList-only; type-specific fallbacks would
+    // mislabel formats, so return empty rather than wrong-type results.
+    if (mediaType === "all") return []
     // Try Kitsu first (most reliable)
     try {
       const kitsu = await kitsuExplore(mediaType, page, search)
@@ -102,7 +112,7 @@ export async function exploreList(mediaType: MediaType, page: number, search?: s
     return await mangaDexExplore(mediaType, page, search)
   }
   try {
-    const filter = FILTERS[mediaType] || FILTERS.manga
+    const filter = mediaType === "all" ? "" : FILTERS[mediaType] || FILTERS.manga
     const sort = search ? "" : ",sort:TRENDING_DESC"
     const genreFilter =
       genres && genres.length > 0
@@ -110,7 +120,7 @@ export async function exploreList(mediaType: MediaType, page: number, search?: s
         : ""
     const tagFilter = tag ? `,tag_in:[${JSON.stringify(tag)}]` : ""
     const searchArg = search ? `search:$s,` : ""
-    const query = `query(${search ? '$s:String,' : ''}$p:Int){Page(perPage:24,page:$p){media(${searchArg}type:MANGA,isAdult:false,${filter}${sort}${genreFilter}${tagFilter}){id title{romaji english} coverImage{large} description(asHtml:false) averageScore format chapters volumes genres tags{name} status}}}`
+    const query = `query(${search ? '$s:String,' : ''}$p:Int){Page(perPage:24,page:$p){media(${searchArg}type:MANGA,isAdult:false,${filter}${sort}${genreFilter}${tagFilter}){id title{romaji english} coverImage{large} description(asHtml:false) averageScore format chapters volumes genres tags{name} status countryOfOrigin}}}`
     const variables: any = { p: page }
     if (search) variables.s = search.trim()
     const res = await anilistFetch(JSON.stringify({ query, variables }), 900)

@@ -13,6 +13,13 @@ interface ExploreItem {
   imageUrl: string
   score: number | null
   format: string | null
+  mediaType?: MediaType
+}
+
+const TYPE_BADGE: Record<MediaType, string> = {
+  manga: "Manga",
+  manhwa: "Manhwa",
+  light_novel: "LN",
 }
 
 const TABS: { key: MediaType; label: string }[] = [
@@ -106,12 +113,17 @@ export function ExplorePageInner() {
     router.replace(`/dashboard/explore?${params.toString()}`, { scroll: false })
   }
 
-  const setType = (t: MediaType) =>
+  // Tabs are browse scope. Text search is global across all three types, so
+  // switching tabs exits search mode (otherwise the tab highlight would lie).
+  const setType = (t: MediaType) => {
+    setSearch("")
     setParams((p) => {
+      p.delete("q")
       if (t === "manga") p.delete("type")
       else p.set("type", t)
       p.delete("page")
     })
+  }
 
   // Shuffle = jump to a different page, so the grid shows titles the visitor
   // has not seen instead of the same trending window.
@@ -167,7 +179,9 @@ export function ExplorePageInner() {
     if (page === null) return
     let alive = true
     setLoading(true)
-    const params = new URLSearchParams({ type, page: String(page) })
+    // Text search runs globally across manga/manhwa/LN so an LN title is not
+    // hidden by the active browse tab's format filter.
+    const params = new URLSearchParams({ type: query ? "all" : type, page: String(page) })
     if (query) params.set("search", query)
     genre.forEach((g) => params.append("genre", g))
     if (tag) params.set("tag", tag)
@@ -217,7 +231,8 @@ export function ExplorePageInner() {
       return
     }
     const t = setTimeout(() => {
-      fetch(`/api/explore?type=${type}&page=1&search=${encodeURIComponent(q)}`)
+      // Suggestions are global too: the search box is not scoped to the tab.
+      fetch(`/api/explore?type=all&page=1&search=${encodeURIComponent(q)}`)
         .then((r) => r.json())
         .then((data) => {
           setSuggests((data.items ?? []).slice(0, 6))
@@ -382,7 +397,7 @@ export function ExplorePageInner() {
                   <div className="min-w-0">
                     <p className="truncate text-sm">{s.title}</p>
                     <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-                      {s.score != null ? `${s.score}%` : "—"} · {s.format ?? "?"}
+                      {s.score != null ? `${s.score}%` : "—"} · {s.mediaType ? TYPE_BADGE[s.mediaType] : (s.format ?? "?")}
                     </p>
                   </div>
                 </Link>
@@ -407,9 +422,14 @@ export function ExplorePageInner() {
               href={`/dashboard/explore/${item.id}`}
               className="group overflow-hidden rounded-lg border border-border bg-surface transition-transform hover:-translate-y-0.5"
             >
-              <div className="overflow-hidden bg-background">
+              <div className="relative overflow-hidden bg-background">
                 {/* eslint-disable-next-line @next/next/no-img-element -- external CDN cover */}
                 <img src={item.imageUrl} alt={item.title} loading="lazy" className="w-full h-auto" />
+                {query && item.mediaType && (
+                  <span className="absolute left-1.5 top-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest text-primary backdrop-blur-sm">
+                    {TYPE_BADGE[item.mediaType]}
+                  </span>
+                )}
               </div>
               <div className="p-2">
                 <p className="truncate text-xs font-medium">{item.title}</p>

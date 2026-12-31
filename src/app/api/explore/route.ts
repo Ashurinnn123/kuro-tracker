@@ -19,8 +19,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(detail)
     }
 
-    const type = (sp.get("type") ?? "manga") as MediaType
-    if (!["manga", "manhwa", "light_novel"].includes(type)) {
+    const type = (sp.get("type") ?? "manga") as MediaType | "all"
+    if (!["manga", "manhwa", "light_novel", "all"].includes(type)) {
       return NextResponse.json({ error: "bad type" }, { status: 400 })
     }
     // Bad/zero page used to reach exploreList, throw, and log as a server error
