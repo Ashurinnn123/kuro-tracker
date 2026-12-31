@@ -19,6 +19,21 @@ export interface Title {
   is_favorite: boolean
   started_at: string | null
   completed_at: string | null
+  last_checked_chapter?: number | null
+  last_checked_at?: string | null
   created_at: string
   updated_at: string
+}
+
+export interface AppNotification {
+  id: string
+  user_id: string
+  title_id: string | null
+  type: "chapter" | "system" | string
+  title: string
+  body: string
+  chapter: number | null
+  link: string | null
+  is_read: boolean
+  created_at: string
 }

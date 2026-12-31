@@ -1,26 +1,32 @@
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { Menu, Bell } from "lucide-react"
+import { Menu, Bell, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ThemeToggle } from "@/components/theme/theme-toggle"
 import { createClient } from "@/lib/supabase/client"
 import { useLibrary } from "@/components/library/library-provider"
 import { UserAvatar } from "@/components/ui/user-avatar"
+import { useChapterNotifications } from "@/components/notifications/use-chapter-notifications"
+import { timeAgo } from "@/lib/time"
 
 export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
   const [showProfile, setShowProfile] = useState(false)
   const [showNotifications, setShowNotifications] = useState(false)
   const [user, setUser] = useState<{ id: string; name: string; email: string; avatarUrl: string | null } | null>(null)
-  // Read notification ids are persisted per account; component state alone
-  // made "Mark all as read" revert after every refresh.
-  const [readIds, setReadIds] = useState<Set<string>>(new Set())
-  const [readReady, setReadReady] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   // Until the profile fetch resolves, render a placeholder instead of the
   // "Guest" fallback — a real session is guaranteed by the middleware here.
   const [authReady, setAuthReady] = useState(false)
   const { titles } = useLibrary()
   const router = useRouter()
+  const {
+    notifications: chapterNotifs,
+    unreadCount,
+    checking,
+    checkForUpdates,
+    markAllRead: markAllReadDb,
+    markOneRead: markOneReadDb,
+  } = useChapterNotifications(titles)
 
   const loadUser = () => {
     const supabase = createClient()
@@ -39,48 +45,13 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
           email: u.email ?? "",
           avatarUrl: data?.avatar_url ?? null,
         })
-        try {
-          const raw = window.localStorage.getItem(`kuro:notif-read:${u.id}`)
-          setReadIds(new Set<string>(raw ? (JSON.parse(raw) as string[]) : []))
-        } catch {
-          setReadIds(new Set())
-        }
-        setReadReady(true)
       })
       .catch(() => {
         // keep the placeholder; middleware still guards the route
-        setReadReady(true)
       })
       .finally(() => setAuthReady(true))
   }
 
-  // Persist the read set. Capped so per-title reminder ids can't grow storage
-  // forever; the newest entries are the ones that matter.
-  const persistRead = (next: Set<string>) => {
-    setReadIds(new Set(next))
-    if (!user?.id) return
-    try {
-      window.localStorage.setItem(
-        `kuro:notif-read:${user.id}`,
-        JSON.stringify([...next].slice(-200))
-      )
-    } catch {
-      // storage full/blocked: read state still works for this session
-    }
-  }
-
-  const markOneRead = (id: string) => {
-    if (readIds.has(id)) return
-    const next = new Set(readIds)
-    next.add(id)
-    persistRead(next)
-  }
-
-  const markAllRead = () => {
-    const next = new Set(readIds)
-    notifications.forEach((n) => next.add(n.id))
-    persistRead(next)
-  }
 
   useEffect(() => {
     loadUser()
@@ -122,7 +93,7 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
   }
 
   // Real notifications derived from the user's own library
-  const notifications = useMemo(() => {
+  const reminders = (() => {
     const items: { id: string; title: string; body: string; unread: boolean; href: string }[] = []
 
     titles
@@ -166,9 +137,8 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
     }
 
     return items.slice(0, 6)
-  }, [titles])
+  })()
 
-  const unreadCount = readReady ? notifications.filter((n) => !readIds.has(n.id)).length : 0
 
   return (
     <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-x-4 border-b border-border bg-background px-4 shadow-sm sm:gap-x-6 sm:px-6 lg:px-8">
@@ -223,38 +193,73 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setShowNotifications(false)} />
                 <div className="fixed inset-x-2 top-16 z-50 mt-2 rounded-lg border border-border bg-surface p-4 shadow-lg ring-1 ring-black/5 animate-in fade-in zoom-in-95 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-80">
-                  <h3 className="font-semibold text-sm mb-3">Notifications</h3>
-                  {notifications.length === 0 ? (
-                    <p className="text-xs text-muted-foreground py-4 text-center">
-                      Nothing new. You're all caught up.
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold">Notifications</h3>
+                    <button
+                      type="button"
+                      title="Check for new chapters"
+                      aria-label="Check for new chapters"
+                      onClick={() => void checkForUpdates(true)}
+                      disabled={checking}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${checking ? "animate-spin" : ""}`} />
+                    </button>
+                  </div>
+                  {chapterNotifs.length === 0 && reminders.length === 0 ? (
+                    <p className="py-4 text-center text-xs text-muted-foreground">
+                      Nothing new. You&apos;re all caught up.
                     </p>
                   ) : (
-                    <div className="space-y-3 max-h-[320px] overflow-y-auto">
-                      {notifications.map((n) => (
+                    <div className="max-h-[340px] space-y-3 overflow-y-auto">
+                      {chapterNotifs.map((n) => (
                         <button
                           key={n.id}
                           type="button"
                           onClick={() => {
                             setShowNotifications(false)
-                            markOneRead(n.id)
-                            router.push(n.href)
+                            void markOneReadDb(n.id)
+                            if (n.link) router.push(n.link)
                           }}
-                          className="flex gap-3 text-sm w-full text-left hover:bg-muted/50 rounded-md p-1 -m-1 transition-colors"
+                          className="-m-1 flex w-full gap-3 rounded-md p-1 text-left transition-colors hover:bg-muted/50"
                         >
-                          <div className={`mt-1 h-2 w-2 rounded-full shrink-0 ${n.unread && !readIds.has(n.id) ? "bg-primary" : "bg-transparent border border-border"}`} />
-                          <div>
-                            <p className="font-medium text-foreground text-xs">{n.title}</p>
-                            <p className="text-muted-foreground text-xs mt-0.5">{n.body}</p>
+                          <div className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.is_read ? "border border-border bg-transparent" : "bg-primary"}`} />
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-foreground">{n.title}</p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">{n.body}</p>
+                            <p className="mt-0.5 font-mono text-[10px] uppercase tracking-widest text-muted-foreground/70">{timeAgo(n.created_at)}</p>
                           </div>
                         </button>
                       ))}
+                      {reminders.length > 0 && (
+                        <div className={chapterNotifs.length > 0 ? "border-t border-border/60 pt-2" : ""}>
+                          <p className="px-1 pb-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground/70">Reading reminders</p>
+                          {reminders.map((n) => (
+                            <button
+                              key={n.id}
+                              type="button"
+                              onClick={() => {
+                                setShowNotifications(false)
+                                router.push(n.href)
+                              }}
+                              className="-m-1 flex w-full gap-3 rounded-md p-1 text-left transition-colors hover:bg-muted/50"
+                            >
+                              <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full border border-border bg-transparent" />
+                              <div className="min-w-0">
+                                <p className="text-xs font-medium text-foreground">{n.title}</p>
+                                <p className="mt-0.5 text-xs text-muted-foreground">{n.body}</p>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                   {unreadCount > 0 && (
                     <Button
                       variant="outline"
-                      className="w-full mt-4 text-xs h-8"
-                      onClick={markAllRead}
+                      className="mt-4 h-8 w-full text-xs"
+                      onClick={() => void markAllReadDb()}
                     >
                       Mark all as read
                     </Button>
