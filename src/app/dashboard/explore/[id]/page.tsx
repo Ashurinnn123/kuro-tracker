@@ -5,9 +5,9 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, Loader2, Plus, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { useToast } from "@/components/ui/toast"
 import { useLibrary } from "@/components/library/library-provider"
-import { MediaType, ReadingStatus } from "@/lib/types"
+import { MediaType } from "@/lib/types"
+import { AddToLibraryDialog } from "./add-to-library-dialog"
 
 interface ExploreMedia {
   id: number
@@ -48,12 +48,11 @@ function inferMediaType(m: ExploreMedia): MediaType {
 export default function ExploreDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const router = useRouter()
-  const { toast } = useToast()
-  const { addTitle, titles, isLoading: libLoading } = useLibrary()
+  const { titles, isLoading: libLoading } = useLibrary()
 
   const [media, setMedia] = useState<Detail | null>(null)
   const [loading, setLoading] = useState(true)
-  const [adding, setAdding] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -88,34 +87,6 @@ export default function ExploreDetailPage({ params }: { params: Promise<{ id: st
   const inLibrary = titles.some((t) => t.title.toLowerCase() === media.title.toLowerCase())
   const inferred = inferMediaType(media)
 
-  const handleAdd = async () => {
-    if (inLibrary || adding) return
-    setAdding(true)
-    try {
-      const ok = await addTitle({
-        title: media.title,
-        media_type: inferred,
-        cover_url: media.imageUrl,
-        total_chapters: media.chapters,
-        current_chapter: 0,
-        total_volumes: media.volumes,
-        current_volume: 0,
-        status: "want_to_read" as ReadingStatus,
-        rating: null,
-        notes: null,
-        genres: media.genres,
-        tags: media.tags ?? [],
-        is_favorite: false,
-        started_at: null,
-        completed_at: null,
-      })
-      // Provider already toasted the failure reason; only celebrate real adds.
-      if (ok) toast(`"${media.title}" added to your library`)
-    } finally {
-      setAdding(false)
-    }
-  }
-
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-12">
       {/* Header */}
@@ -124,18 +95,18 @@ export default function ExploreDetailPage({ params }: { params: Promise<{ id: st
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <h1 className="min-w-0 flex-1 truncate font-serif text-2xl italic tracking-tight">{media.title}</h1>
-        <Button onClick={handleAdd} disabled={adding || inLibrary || libLoading} className="font-mono text-xs uppercase tracking-widest">
+        <Button
+          onClick={() => setAddOpen(true)}
+          disabled={inLibrary || libLoading}
+          className="font-mono text-xs uppercase tracking-widest"
+        >
           {inLibrary ? (
             <>
-              <Check className="h-4 w-4 mr-2" /> In Library
-            </>
-          ) : adding ? (
-            <>
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Adding…
+              <Check className="mr-2 h-4 w-4" /> In Library
             </>
           ) : (
             <>
-              <Plus className="h-4 w-4 mr-2" /> Add to Library
+              <Plus className="mr-2 h-4 w-4" /> Add to Library
             </>
           )}
         </Button>
@@ -253,6 +224,13 @@ export default function ExploreDetailPage({ params }: { params: Promise<{ id: st
           </div>
         </section>
       )}
+
+      <AddToLibraryDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        media={media}
+        mediaType={inferred}
+      />
     </div>
   )
 }
