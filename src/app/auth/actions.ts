@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
-import { headers } from "next/headers"
+import { headers, cookies } from "next/headers"
 import { createClient } from "@/lib/supabase/server"
 import { checkRateLimit } from "@/lib/rate-limit"
 
@@ -198,6 +198,19 @@ export async function updatePassword(formData: FormData) {
 
 export async function logout() {
   const supabase = await createClient()
-  await supabase.auth.signOut()
+  try {
+    await Promise.race([
+      supabase.auth.signOut({ scope: "local" }),
+      new Promise((resolve) => setTimeout(resolve, 2000)),
+    ])
+  } catch {
+    // Revoke call failed; explicit cookie cleanup below still logs the device out.
+  }
+  // Guarantee the session cookies are gone even if signOut threw before
+  // the SSR client removed them.
+  const cookieStore = await cookies()
+  cookieStore.getAll().forEach((c) => {
+    if (c.name.startsWith("sb-")) cookieStore.delete(c.name)
+  })
   redirect("/login")
 }

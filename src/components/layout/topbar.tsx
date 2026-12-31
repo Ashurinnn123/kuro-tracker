@@ -12,6 +12,7 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
   const [showNotifications, setShowNotifications] = useState(false)
   const [user, setUser] = useState<{ name: string; email: string; avatarUrl: string | null } | null>(null)
   const [dismissed, setDismissed] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
   const { titles } = useLibrary()
   const router = useRouter()
 
@@ -39,9 +40,36 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
   }, [])
 
   const handleSignOut = async () => {
+    if (signingOut) return
+    setSigningOut(true)
+    setShowProfile(false)
     const supabase = createClient()
-    await supabase.auth.signOut()
-    router.push("/login")
+    // The revoke call can hang or retry when Supabase is flaky (526s in the
+    // logs). Never let it trap the user on the dashboard: cap the wait, wipe
+    // local auth state ourselves, then hard-navigate past the cached RSC tree.
+    try {
+      await Promise.race([
+        supabase.auth.signOut({ scope: "local" }),
+        new Promise((resolve) => setTimeout(resolve, 2000)),
+      ])
+    } catch {
+      // local cleanup below is authoritative for this device
+    }
+    const secure = window.location.protocol === "https:" ? "; Secure" : ""
+    document.cookie.split(";").forEach((c) => {
+      const name = c.split("=")[0]?.trim()
+      if (name?.startsWith("sb-")) {
+        document.cookie = `${name}=; Max-Age=0; path=/${secure}`
+      }
+    })
+    try {
+      Object.keys(window.localStorage)
+        .filter((k) => k.startsWith("sb-"))
+        .forEach((k) => window.localStorage.removeItem(k))
+    } catch {
+      // cookies are what the middleware reads; storage may be unavailable
+    }
+    window.location.assign("/login")
   }
 
   // Real notifications derived from the user's own library
@@ -216,8 +244,12 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
                       My Library
                     </a>
                     <div className="border-t border-border/50 mt-1 pt-1">
-                      <button onClick={handleSignOut} className="block w-full text-left px-4 py-2 text-sm text-danger hover:bg-danger/10 transition-colors">
-                        Sign out
+                      <button
+                        onClick={handleSignOut}
+                        disabled={signingOut}
+                        className="block w-full text-left px-4 py-2 text-sm text-danger hover:bg-danger/10 transition-colors disabled:opacity-50"
+                      >
+                        {signingOut ? "Signing out…" : "Sign out"}
                       </button>
                     </div>
                   </div>
