@@ -8,10 +8,16 @@
 // check only stores a baseline (last_checked_chapter); a later increase
 // creates a notifications row. Read state lives in Postgres (RLS-scoped), so
 // the bell dot and "mark all read" survive refresh and follow the account.
+//
+// The Supabase client is created lazily inside effects/callbacks, NEVER during
+// render: Next prerenders client pages at build time, and a project without
+// NEXT_PUBLIC_SUPABASE_* env would crash the build if createClient() ran in a
+// useState initializer.
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import type { AppNotification, Title } from "@/lib/types"
+
 const THROTTLE_MS = 6 * 60 * 60 * 1000
 const MAX_TITLES = 12
 
@@ -19,10 +25,15 @@ function throttleKey(uid: string) {
   return `kuro:chapter-check:${uid}`
 }
 
+type BrowserClient = ReturnType<typeof createClient>
+
 export function useChapterNotifications(titles: Title[]) {
-  // Stable browser client for the hook's lifetime (a fresh client each render
-  // would retrigger the auth/load effects).
-  const [supabase] = useState(() => createClient())
+  const clientRef = useRef<BrowserClient | null>(null)
+  const getClient = useCallback((): BrowserClient => {
+    if (!clientRef.current) clientRef.current = createClient()
+    return clientRef.current
+  }, [])
+
   const [userId, setUserId] = useState<string | null>(null)
   const [notifications, setNotifications] = useState<AppNotification[]>([])
   const [ready, setReady] = useState(false)
@@ -30,6 +41,7 @@ export function useChapterNotifications(titles: Title[]) {
   const runningRef = useRef(false)
 
   const load = useCallback(async (uid: string) => {
+    const supabase = getClient()
     const { data, error } = await supabase
       .from("notifications")
       .select("*")
@@ -38,23 +50,26 @@ export function useChapterNotifications(titles: Title[]) {
       .limit(30)
     if (!error && data) setNotifications(data as AppNotification[])
     setReady(true)
-  }, [supabase])
+  }, [getClient])
 
   useEffect(() => {
     let alive = true
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!alive) return
-      setUserId(user?.id ?? null)
-      if (user) void load(user.id)
-      else setReady(true)
-    })
+    getClient()
+      .auth.getUser()
+      .then(({ data: { user } }) => {
+        if (!alive) return
+        setUserId(user?.id ?? null)
+        if (user) void load(user.id)
+        else setReady(true)
+      })
     return () => {
       alive = false
     }
-  }, [supabase, load])
+  }, [getClient, load])
 
   const markAllRead = useCallback(async () => {
     if (!userId) return
+    const supabase = getClient()
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
     const { error } = await supabase
       .from("notifications")
@@ -62,15 +77,17 @@ export function useChapterNotifications(titles: Title[]) {
       .eq("user_id", userId)
       .eq("is_read", false)
     if (error) void load(userId) // revert on failure
-  }, [supabase, userId, load])
+  }, [getClient, userId, load])
 
   const markOneRead = useCallback(async (id: string) => {
+    const supabase = getClient()
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)))
     await supabase.from("notifications").update({ is_read: true }).eq("id", id)
-  }, [supabase])
+  }, [getClient])
 
   const checkForUpdates = useCallback(async (force = false) => {
     if (!userId || runningRef.current) return
+    const supabase = getClient()
     try {
       const raw = window.localStorage.getItem(throttleKey(userId))
       const last = raw ? Number(raw) : 0
@@ -143,7 +160,7 @@ export function useChapterNotifications(titles: Title[]) {
       runningRef.current = false
       setChecking(false)
     }
-  }, [supabase, titles, userId, load])
+  }, [getClient, titles, userId, load])
 
   // Auto-check shortly after the library arrives (throttled internally).
   useEffect(() => {
