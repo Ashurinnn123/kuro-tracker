@@ -103,11 +103,12 @@ export interface MangaDexManga {
   }
 }
 
-// Up to 8 search hits; the caller picks the exact title match. Loose fuzzy
-// first-hit matching deep-linked "Naruto" to "Renge to Naruto!", so we scan.
+// Up to 20 search hits; the caller picks the exact title match. Loose fuzzy
+// first-hit matching deep-linked "Naruto" to "Renge to Naruto!", and the real
+// Naruto entry sits around position 10, so 8 hits were not enough.
 export async function searchMangaDex(title: string): Promise<MangaDexManga[]> {
   const search = await mdGetJson(
-    `/manga?title=${encodeURIComponent(title)}&limit=8&${CONTENT_RATINGS}`
+    `/manga?title=${encodeURIComponent(title)}&limit=20&${CONTENT_RATINGS}`
   )
   return (search?.data ?? []) as MangaDexManga[]
 }

@@ -172,16 +172,21 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
         return
       }
       const current = title.total_chapters ?? 0
-      if (data.chapters > current) {
-        setTitle({ ...title, total_chapters: data.chapters })
-        toast(`Updated: ${current || "–"} → ${data.chapters} (${data.source})`)
-      } else if (data.chapters === current) {
-        toast(`Already up to date (${data.chapters})`)
+      const next = data.chapters as number
+      setTitle((prev) => (prev ? { ...prev, total_chapters: next } : prev))
+      // View mode has no Save step — persist immediately. In edit mode the
+      // value stays in the form and is persisted by "Save Changes".
+      if (!isEditing) {
+        await updateTitle(title.id, { total_chapters: next })
+      }
+      if (next > current) {
+        toast(`Updated: ${current || "–"} → ${next} (${data.source})`)
+      } else if (next === current) {
+        toast(`Already up to date (${next})`)
       } else {
         // Remote (MangaDex) counts main chapters only — local totals from
         // other catalogs can include special/extra chapters. Trust remote.
-        setTitle({ ...title, total_chapters: data.chapters })
-        toast(`Adjusted: ${current} → ${data.chapters} (${data.source})`)
+        toast(`Adjusted: ${current} → ${next} (${data.source})`)
       }
     } catch {
       toast("Sync failed — check your connection", "error")
@@ -653,7 +658,19 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="grid gap-2">
-                    <label className="text-sm font-medium">Total Chapters</label>
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-sm font-medium">Total Chapters</label>
+                      <button
+                        type="button"
+                        onClick={handleSyncChapters}
+                        disabled={isSyncing}
+                        title="Fetch the latest chapter count from MangaDex"
+                        className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-widest text-primary transition-opacity hover:opacity-75 disabled:opacity-50"
+                      >
+                        {isSyncing ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                        Sync latest
+                      </button>
+                    </div>
                     <Input type="number" value={title.total_chapters || ""} onChange={e => setTitle({...title, total_chapters: parseInt(e.target.value) || null})} />
                   </div>
                   {title.media_type === "light_novel" && (

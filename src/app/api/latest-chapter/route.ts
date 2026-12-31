@@ -9,7 +9,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
-import { mdGetJson } from "@/lib/mangadex"
+import { mdGetJson, searchMangaDex, pickExactMangaDex } from "@/lib/mangadex"
 
 export const runtime = "nodejs"
 export const maxDuration = 30
@@ -39,19 +39,33 @@ async function fetchJson(url: string, opts: RequestInit = {}, timeoutMs = 10000)
 }
 
 async function fromMangaDex(title: string): Promise<LatestResult | null> {
-  const search = await mdGetJson(
-    `/manga?title=${encodeURIComponent(title)}&limit=1&contentRating%5B%5D=safe&contentRating%5B%5D=suggestive&contentRating%5B%5D=erotica`
-  )
-  const manga = search?.data?.[0]
-  if (!manga) return null
+  // Exact title match across up to 20 hits. A blind limit=1 picked the
+  // "Betsutan" spin-off for Frieren (latest ch.3 vs the parent's 145) and
+  // "Renge to Naruto!" for Naruto.
+  const hits = await searchMangaDex(title)
+  if (hits.length === 0) return null
+  const manga = (pickExactMangaDex(hits, title) ?? hits[0]) as any
 
-  const status = manga.attributes.status === "completed" ? "completed" : "ongoing"
+  const status = manga.attributes?.status === "completed" ? "completed" : "ongoing"
 
-  const feed = await mdGetJson(
-    `/manga/${manga.id}/feed?limit=1&order%5Bchapter%5D=desc&includeExternalUrl=0&contentRating%5B%5D=safe&contentRating%5B%5D=suggestive&contentRating%5B%5D=erotica`
-  )
-  const chapterNum = feed?.data?.[0]?.attributes?.chapter
-  const chapters = chapterNum != null ? Math.floor(parseFloat(chapterNum)) : null
+  // Editor-maintained final chapter number. Survives licensing takedowns that
+  // gut the public feed: Naruto's feed only exposes ch.1 while lastChapter=700.
+  const last = Number.parseFloat(manga.attributes?.lastChapter ?? "")
+  const canonical = Number.isFinite(last) && last > 0 ? Math.floor(last) : null
+
+  let chapters: number | null = null
+  if (status === "completed" && canonical != null) {
+    chapters = canonical
+  } else {
+    const feed = await mdGetJson(
+      `/manga/${manga.id}/feed?limit=1&order%5Bchapter%5D=desc&includeExternalUrl=0&contentRating%5B%5D=safe&contentRating%5B%5D=suggestive&contentRating%5B%5D=erotica`
+    )
+    const chapterNum = feed?.data?.[0]?.attributes?.chapter
+    const feedNum = chapterNum != null ? Math.floor(parseFloat(chapterNum)) : null
+    // Ongoing/hiatus: the live feed is freshest (lastChapter is often empty).
+    // Completed without lastChapter: fall back to the feed.
+    chapters = status === "ongoing" ? (feedNum ?? canonical) : (canonical ?? feedNum)
+  }
 
   return {
     chapters,

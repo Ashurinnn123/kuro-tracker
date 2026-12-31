@@ -29,6 +29,7 @@ export function SyncAllButton() {
     let updated = 0
     let upToDate = 0
     let failed = 0
+    let noData = 0
 
     try {
       for (const t of targets) {
@@ -41,7 +42,13 @@ export function SyncAllButton() {
           if (!res.ok) throw new Error(String(res.status))
           const data = await res.json()
 
-          if (data.chapters == null || t.total_chapters == null || data.chapters > t.total_chapters) {
+          // Never write null over an existing total: a source miss must not
+          // wipe the stored chapter count.
+          if (data.chapters == null) {
+            noData++
+            continue
+          }
+          if (t.total_chapters == null || data.chapters > t.total_chapters) {
             await updateTitle(t.id, { total_chapters: data.chapters })
             updated++
           } else {
@@ -55,6 +62,7 @@ export function SyncAllButton() {
     } finally {
       setRunning(false)
       const parts = [`${updated} updated`, `${upToDate} up to date`]
+      if (noData) parts.push(`${noData} no chapter data`)
       if (failed) parts.push(`${failed} failed`)
       toast(`Sync finished: ${parts.join(", ")}.`, failed ? "error" : undefined)
     }
