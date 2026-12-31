@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+# Minimal guard: typecheck + pure-logic self-checks. `next build` needs the
+# Supabase env and runs on Vercel anyway; ESLint has pre-existing `any`
+# warnings/errors and is not a gate yet.
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Logic self-checks
+        run: npm test
