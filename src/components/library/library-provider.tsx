@@ -47,7 +47,14 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (!active) return
       if (event === "SIGNED_IN" || event === "USER_UPDATED") setService(supabaseLibraryService)
-      else if (event === "SIGNED_OUT") setService(localLibraryService)
+      // Do NOT fall back to the local shelf here: a logout navigates to a
+      // public page, and loading localStorage data would flash that guest
+      // shelf over the real account on the next login. The pathname effect
+      // below owns backend selection.
+      else if (event === "SIGNED_OUT") {
+        setTitles([])
+        setService(null)
+      }
     })
 
     return () => {
@@ -63,6 +70,19 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   useEffect(() => {
     let active = true
+    const onDashboard = pathname?.startsWith("/dashboard") ?? false
+
+    // Public/auth pages never render the shelf. Leaving the backend unset here
+    // stops the guest localStorage shelf from loading on /login and then
+    // flashing over the account right after a server-action login (which sets
+    // cookies but emits no client SIGNED_IN event).
+    if (!onDashboard) {
+      setService(null)
+      return () => {
+        active = false
+      }
+    }
+
     createClient().auth.getUser().then(({ data: { user } }) => {
       if (active) setService(user ? supabaseLibraryService : localLibraryService)
     })

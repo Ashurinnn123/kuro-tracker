@@ -13,24 +13,33 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
   const [user, setUser] = useState<{ name: string; email: string; avatarUrl: string | null } | null>(null)
   const [dismissed, setDismissed] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  // Until the profile fetch resolves, render a placeholder instead of the
+  // "Guest" fallback — a real session is guaranteed by the middleware here.
+  const [authReady, setAuthReady] = useState(false)
   const { titles } = useLibrary()
   const router = useRouter()
 
   const loadUser = () => {
     const supabase = createClient()
-    supabase.auth.getUser().then(async ({ data: { user: u } }) => {
-      if (!u) return
-      const { data } = await supabase
-        .from("profiles")
-        .select("full_name, avatar_url")
-        .eq("id", u.id)
-        .maybeSingle()
-      setUser({
-        name: data?.full_name || u.email?.split("@")[0] || "User",
-        email: u.email ?? "",
-        avatarUrl: data?.avatar_url ?? null,
+    supabase.auth
+      .getUser()
+      .then(async ({ data: { user: u } }) => {
+        if (!u) return
+        const { data } = await supabase
+          .from("profiles")
+          .select("full_name, avatar_url")
+          .eq("id", u.id)
+          .maybeSingle()
+        setUser({
+          name: data?.full_name || u.email?.split("@")[0] || "User",
+          email: u.email ?? "",
+          avatarUrl: data?.avatar_url ?? null,
+        })
       })
-    })
+      .catch(() => {
+        // keep the placeholder; middleware still guards the route
+      })
+      .finally(() => setAuthReady(true))
   }
 
   useEffect(() => {
@@ -221,11 +230,19 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
                   setShowProfile(!showProfile)
                 }}
               >
-                <UserAvatar name={user?.name} url={user?.avatarUrl} className="h-8 w-8 text-sm transition-transform hover:scale-105" />
+                {authReady ? (
+                  <UserAvatar name={user?.name} url={user?.avatarUrl} className="h-8 w-8 text-sm transition-transform hover:scale-105" />
+                ) : (
+                  <span className="h-8 w-8 animate-pulse rounded-full bg-muted" aria-hidden="true" />
+                )}
                 <span className="hidden lg:flex lg:items-center">
-                  <span className="text-sm font-semibold leading-6 text-foreground" aria-hidden="true">
-                    {user?.name ?? "Guest"}
-                  </span>
+                  {authReady ? (
+                    <span className="text-sm font-semibold leading-6 text-foreground" aria-hidden="true">
+                      {user?.name ?? "Guest"}
+                    </span>
+                  ) : (
+                    <span className="h-4 w-20 animate-pulse rounded bg-muted" aria-hidden="true" />
+                  )}
                 </span>
               </button>
 
