@@ -30,6 +30,9 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
   // Description from AniList (fetched by exact title match)
   const [description, setDescription] = useState<string | null>(null)
   const [descLoading, setDescLoading] = useState(false)
+  // Direct external ids for the Where to Read deep links.
+  const [anilistId, setAnilistId] = useState<number | null>(null)
+  const [mangaDexId, setMangaDexId] = useState<string | null>(null)
 
   // Sync with context
   useEffect(() => {
@@ -48,12 +51,30 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
       if (!alive) return
       const hit = results.find((r) => r.title.toLowerCase() === title.title.toLowerCase()) ?? results[0]
       setDescription(hit?.description ?? null)
+      setAnilistId(hit?.id ?? null)
       setDescLoading(false)
     }).catch(() => {
       if (alive) setDescLoading(false)
     })
     return () => { alive = false }
   }, [title?.title, title?.media_type])
+
+  // Resolve the MangaDex title id for a direct /title/<uuid> link. Falls back
+  // to MangaDex search in the button when no confident match exists.
+  useEffect(() => {
+    if (!title?.title) return
+    let alive = true
+    setMangaDexId(null)
+    fetch(`/api/external-links?title=${encodeURIComponent(title.title)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (alive && d?.mangaDexId) setMangaDexId(d.mangaDexId)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [title?.title])
 
   const handleSave = async () => {
     if (!title) return
@@ -183,6 +204,16 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
   }
 
   const pct = title.total_chapters ? Math.round(((title.current_chapter ?? 0) / title.total_chapters) * 100) : 0
+
+  // Where-to-read deep links. MangaDex/AniList go straight to the title page
+  // when an id resolves; WestManga's SPA search lives at /contents?q=.
+  const q = encodeURIComponent(title.title)
+  const westmangaUrl = `https://v1.westmanga.top/contents?q=${q}`
+  const mangaDexUrl = mangaDexId
+    ? `https://mangadex.org/title/${mangaDexId}`
+    : `https://mangadex.org/search?q=${q}`
+  const anilistUrl = anilistId ? `https://anilist.co/manga/${anilistId}` : null
+  const novelUpdatesUrl = `https://novelupdates.com/?s=${q}`
 
   return (
     <div className="max-w-5xl mx-auto pb-12 space-y-6">
@@ -368,24 +399,37 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   <a
-                    href={`https://v1.westmanga.top/?s=${encodeURIComponent(title.title)}`}
+                    href={westmangaUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    title="Search this title on WestManga"
                     className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 font-mono text-xs uppercase tracking-widest text-primary-foreground transition-opacity hover:opacity-90"
                   >
                     WestManga <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                   <a
-                    href={`https://mangadex.org/titles?title=${encodeURIComponent(title.title)}`}
+                    href={mangaDexUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    title={mangaDexId ? "Open the MangaDex title page" : "Search this title on MangaDex"}
                     className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-4 py-2 font-mono text-xs uppercase tracking-widest hover:bg-surface-2"
                   >
                     MangaDex <ExternalLink className="h-3.5 w-3.5" />
                   </a>
+                  {anilistUrl && (
+                    <a
+                      href={anilistUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Open the AniList entry"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-4 py-2 font-mono text-xs uppercase tracking-widest hover:bg-surface-2"
+                    >
+                      AniList <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
                   {title.media_type === "light_novel" && (
                     <a
-                      href={`https://novelupdates.com/?s=${encodeURIComponent(title.title)}`}
+                      href={novelUpdatesUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-4 py-2 font-mono text-xs uppercase tracking-widest hover:bg-surface-2"

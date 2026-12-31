@@ -8,8 +8,8 @@
 // the real IP manually — TLS stays valid because we set servername (SNI).
 
 import { NextRequest, NextResponse } from "next/server"
-import * as https from "https"
 import { createClient } from "@/lib/supabase/server"
+import { mangadexAddress, mdGet } from "@/lib/mangadex"
 
 export const runtime = "nodejs"
 export const maxDuration = 30
@@ -36,54 +36,6 @@ async function fetchJson(url: string, opts: RequestInit = {}, timeoutMs = 10000)
   } finally {
     clearTimeout(timer)
   }
-}
-
-// --- MangaDex via pinned IP -----------------------------------------------
-// ponytail: cache without TTL — good for dev; refresh on deploy.
-// Upgrade path: periodic re-resolution + retry next Answer IP on failure.
-let mdAddress: string | null = null
-
-async function mangadexAddress(): Promise<string | null> {
-  if (mdAddress) return mdAddress
-  const j = await fetchJson(
-    "https://cloudflare-dns.com/dns-query?name=api.mangadex.org&type=A",
-    { headers: { accept: "application/dns-json" } }
-  )
-  const answer = (j?.Answer || []).find((a: any) => a.type === 1 && typeof a.data === "string")
-  if (answer && /^\d{1,3}(\.\d{1,3}){3}$/.test(answer.data)) {
-    mdAddress = answer.data
-  }
-  return mdAddress
-}
-
-function mdGet(pathAndQuery: string, address: string): Promise<any> {
-  return new Promise((resolve) => {
-    const req = https.get(
-      {
-        hostname: address,
-        servername: "api.mangadex.org", // SNI — certificate matches this name
-        path: pathAndQuery,
-        headers: { host: "api.mangadex.org", accept: "application/json", "user-agent": "KuroTracker/1.0 (reading tracker; contact: dev)" },
-        timeout: 12000,
-      },
-      (res) => {
-        let body = ""
-        res.on("data", (c) => (body += c))
-        res.on("end", () => {
-          try {
-            resolve(JSON.parse(body))
-          } catch {
-            resolve(null)
-          }
-        })
-      }
-    )
-    req.on("timeout", () => {
-      req.destroy()
-      resolve(null)
-    })
-    req.on("error", () => resolve(null))
-  })
 }
 
 async function fromMangaDex(title: string): Promise<LatestResult | null> {
