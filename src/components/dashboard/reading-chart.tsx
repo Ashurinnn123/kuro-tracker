@@ -1,5 +1,6 @@
 "use client"
 
+import type { Loose } from "@/lib/json"
 import { useMemo } from "react"
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts"
 import { Layers } from "lucide-react"
@@ -13,6 +14,25 @@ const STATUS_META = [
   { key: "on_hold", label: "On Hold", color: "#f59e0b" },
   { key: "dropped", label: "Dropped", color: "#ef4444" },
 ] as const
+
+
+const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: Loose[] }) => {
+  if (active && payload && payload.length) {
+    const d = payload[0].payload
+    return (
+      <div className="rounded-lg border border-border bg-[#0C1321] px-3 py-2 shadow-xl">
+        <div className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full" style={{ background: d.color }} />
+          <p className="text-xs font-medium text-white">{d.name}</p>
+        </div>
+        <p className="mt-1 font-mono text-xs text-white/70">
+          <span className="text-sm font-bold text-white">{d.count}</span> titles · {d.pct}%
+        </p>
+      </div>
+    )
+  }
+  return null
+}
 
 export function ReadingChart() {
   const { titles } = useLibrary()
@@ -41,24 +61,6 @@ export function ReadingChart() {
 
   const hasData = total > 0
   const activeData = data.filter((d) => d.count > 0)
-
-  const CustomTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      const d = payload[0].payload
-      return (
-        <div className="rounded-lg border border-border bg-[#0C1321] px-3 py-2 shadow-xl">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full" style={{ background: d.color }} />
-            <p className="text-xs font-medium text-white">{d.name}</p>
-          </div>
-          <p className="mt-1 font-mono text-xs text-white/70">
-            <span className="text-sm font-bold text-white">{d.count}</span> titles · {d.pct}%
-          </p>
-        </div>
-      )
-    }
-    return null
-  }
 
   return (
     <Card className="col-span-full xl:col-span-2 overflow-hidden border-border/70 bg-surface">
@@ -113,7 +115,7 @@ export function ReadingChart() {
                     isAnimationActive
                     animationDuration={700}
                   >
-                    {(activeData.length ? activeData : [{ color: "#1e293b" }]).map((entry: any, i) => (
+                    {(activeData.length ? activeData : [{ color: "#1e293b" }]).map((entry: Loose, i) => (
                       <Cell key={i} fill={entry.color} className="outline-none focus:outline-none" />
                     ))}
                   </Pie>

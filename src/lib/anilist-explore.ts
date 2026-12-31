@@ -1,6 +1,7 @@
 // AniList GraphQL — free, no auth, 90 req/min. Server-side only.
 // Powers the Explore page: browse + detail + recommendations + relations.
 
+import type { Loose } from "./json"
 import { MediaType } from "./types"
 
 // Tabs partition by FORMAT first (a JP light novel must not leak into the
@@ -99,7 +100,7 @@ export interface ExplorePageInfo {
 
 export interface ExploreListResult {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  items: any[]
+  items: Loose[]
   pageInfo: ExplorePageInfo
 }
 
@@ -134,7 +135,7 @@ export async function exploreList(mediaType: MediaType | "all", page: number, se
     const tagFilter = tag ? `,tag_in:[${JSON.stringify(tag)}]` : ""
     const searchArg = search ? `search:$s,` : ""
     const query = `query(${search ? '$s:String,' : ''}$p:Int){Page(perPage:24,page:$p){pageInfo{hasNextPage lastPage}media(${searchArg}type:MANGA,isAdult:false,${filter}${sort}${genreFilter}${tagFilter}){id title{romaji english} coverImage{large} description(asHtml:false) averageScore format chapters volumes genres tags{name} status countryOfOrigin}}}`
-    const variables: any = { p: page }
+    const variables: Loose = { p: page }
     if (search) variables.s = search.trim()
     const res = await anilistFetch(JSON.stringify({ query, variables }), 900)
     if (!res.ok) throw new Error(`AniList error ${res.status}`)
@@ -161,7 +162,7 @@ export async function exploreList(mediaType: MediaType | "all", page: number, se
 const KITSU_UA = "Mozilla/5.0 (compatible; KuroTracker/1.0; +https://kuro-tracker.vercel.app)"
 
 // posterImage = portrait (grid + detail cover), coverImage = landscape banner.
-function mapKitsuManga(item: any) {
+function mapKitsuManga(item: Loose) {
   const attrs = item?.attributes ?? {}
   return {
     id: parseInt(item.id, 10),
@@ -199,7 +200,7 @@ const RELATION_KEEP = new Set(["SEQUEL", "PREQUEL", "SIDE_STORY", "SPIN_OFF"])
 
 // Next's data cache stores whatever came back, including 429/5xx from AniList.
 // A single rate-limited call then poisons that id for the whole revalidate
-// window (an hour of "not found"). Cache only successful responses: anything
+// window (an hour of "not found"). Cache only successful responses: Loosething
 // that is not ok is re-fetched once with no-store to get the real answer.
 async function anilistFetch(body: string, revalidate: number) {
   const opts = {
@@ -223,15 +224,15 @@ async function anilistDetail(id: number) {
 
     const seen = new Set<string>()
     const relations = (m.relations?.edges ?? [])
-      .filter((e: any) => RELATION_KEEP.has(e.relationType) && e.node?.coverImage?.large)
-      .map((e: any) => ({ relation: e.relationType, ...mapMedia(e.node) }))
-      .sort((a: any, b: any) => RELATION_KEEP.has(a.relation) && a.relation.localeCompare(b.relation))
-      .filter((r: any) => !seen.has(r.title) && seen.add(r.title))
+      .filter((e: Loose) => RELATION_KEEP.has(e.relationType) && e.node?.coverImage?.large)
+      .map((e: Loose) => ({ relation: e.relationType, ...mapMedia(e.node) }))
+      .sort((a: Loose, b: Loose) => RELATION_KEEP.has(a.relation) && a.relation.localeCompare(b.relation))
+      .filter((r: Loose) => !seen.has(r.title) && seen.add(r.title))
       .slice(0, 12)
 
     const recommendations = (m.recommendations?.nodes ?? [])
-      .map((n: any) => n.mediaRecommendation)
-      .filter((n: any) => n?.coverImage?.large)
+      .map((n: Loose) => n.mediaRecommendation)
+      .filter((n: Loose) => n?.coverImage?.large)
       .map(mapMedia)
       .slice(0, 12)
 
@@ -268,8 +269,8 @@ async function kitsuDetail(kitsuId: number) {
     if (!json.data) return null
 
     const categories: string[] = (json.included ?? [])
-      .filter((i: any) => i.type === "categories")
-      .map((i: any) => i.attributes?.title)
+      .filter((i: Loose) => i.type === "categories")
+      .map((i: Loose) => i.attributes?.title)
       .filter(Boolean)
 
     const RELATION: Record<string, string> = {
@@ -280,20 +281,20 @@ async function kitsuDetail(kitsuId: number) {
     }
     const ORDER = ["SEQUEL", "PREQUEL", "SIDE_STORY", "SPIN_OFF"]
     const relJson = relRes.ok ? await relRes.json() : { data: [], included: [] }
-    const destById = new Map<string, any>((relJson.included ?? []).map((i: any) => [i.id, i]))
+    const destById = new Map<string, Loose>((relJson.included ?? []).map((i: Loose) => [i.id, i]))
     // Kitsu can carry one title as several distinct records (same canonicalTitle,
     // different id), so dedupe by title, not id. Sort already put highest-priority role first.
     const seenRel = new Set<string>()
     const relations = (relJson.data ?? [])
-      .flatMap((r: any) => {
+      .flatMap((r: Loose) => {
         const relation = RELATION[r.attributes?.role]
         const dest = destById.get(r.relationships?.destination?.data?.id)
         if (!relation || !dest) return []
         const mapped = { relation, ...mapKitsuManga(dest) }
         return mapped.imageUrl ? [mapped] : []
       })
-      .sort((a: any, b: any) => ORDER.indexOf(a.relation) - ORDER.indexOf(b.relation))
-      .filter((r: any) => !seenRel.has(r.title) && seenRel.add(r.title))
+      .sort((a: Loose, b: Loose) => ORDER.indexOf(a.relation) - ORDER.indexOf(b.relation))
+      .filter((r: Loose) => !seenRel.has(r.title) && seenRel.add(r.title))
       .slice(0, 12)
 
     // AniList genre_in only accepts its own genre list; anything else is a tag.
@@ -349,7 +350,7 @@ async function jikanExplore(mediaType: MediaType, page: number, search?: string,
   if (!res.ok) throw new Error(`Jikan error ${res.status}`)
   const json = await res.json()
   const data = json.data || []
-  return data.map((item: any) => ({
+  return data.map((item: Loose) => ({
     id: item.mal_id,
     title: item.title || "?",
     imageUrl: item.images?.jpg?.image_url || "",
@@ -378,8 +379,8 @@ async function mangaDexExplore(mediaType: MediaType, page: number, search?: stri
   if (!res.ok) throw new Error(`MangaDex error ${res.status}`)
   const json = await res.json()
   const data = json.data || []
-  return data.map((item: any) => {
-    const cover = item.relationships?.find((r: any) => r.type === "cover_art")?.id
+  return data.map((item: Loose) => {
+    const cover = item.relationships?.find((r: Loose) => r.type === "cover_art")?.id
     return {
       id: item.id,
       title: item.attributes?.title?.en || Object.values(item.attributes?.title || {})[0] || "?",
@@ -420,7 +421,7 @@ async function kitsuExplore(mediaType: MediaType, page: number, search?: string)
   if (!res.ok) throw new Error(`Kitsu error ${res.status}`)
   const json = await res.json()
   const data = json.data || []
-  return data.map((item: any) => {
+  return data.map((item: Loose) => {
     const attrs = item.attributes
     const cover = attrs?.coverImage?.original || attrs?.posterImage?.large || null
     return {

@@ -7,6 +7,7 @@
 // resolve api.mangadex.org once via Cloudflare DoH (JSON) and pin requests to
 // the real IP manually — TLS stays valid because we set servername (SNI).
 
+import type { Loose } from "@/lib/json"
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { mdGetJson, searchMangaDex, pickExactMangaDex } from "@/lib/mangadex"
@@ -44,7 +45,7 @@ async function fromMangaDex(title: string): Promise<LatestResult | null> {
   // "Renge to Naruto!" for Naruto.
   const hits = await searchMangaDex(title)
   if (hits.length === 0) return null
-  const manga = (pickExactMangaDex(hits, title) ?? hits[0]) as any
+  const manga = (pickExactMangaDex(hits, title) ?? hits[0]) as Loose
 
   const status = manga.attributes?.status === "completed" ? "completed" : "ongoing"
 

@@ -80,7 +80,7 @@ export function LibraryToolbar({
             <select
               className="h-10 rounded-md border border-border bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as any)}
+              onChange={(e) => setStatusFilter(e.target.value as ReadingStatus | "all")}
             >
               <option value="all">All Statuses</option>
               <option value="reading">Reading</option>
@@ -95,7 +95,7 @@ export function LibraryToolbar({
             <select
               className="h-10 rounded-md border border-border bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as any)}
+              onChange={(e) => setTypeFilter(e.target.value as MediaType | "all")}
             >
               <option value="all">All Types</option>
               <option value="manga">Manga</option>

@@ -26,5 +26,8 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Lint (errors only gate; warnings allowed)
+        run: npm run lint
+
       - name: Logic self-checks
         run: npm test

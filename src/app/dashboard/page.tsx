@@ -44,7 +44,7 @@ export default function DashboardPage() {
     <div className="space-y-8 pb-8">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold tracking-tight">Welcome back!</h1>
-        <p className="text-muted-foreground">Here is what's happening with your library today.</p>
+        <p className="text-muted-foreground">Here is what&apos;s happening with your library today.</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

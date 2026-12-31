@@ -1,3 +1,4 @@
+import type { Loose } from "./json"
 import { LibraryService } from "./library"
 import { Title } from "./types"
 import { createClient } from "./supabase/client"
@@ -51,7 +52,7 @@ export const supabaseLibraryService: LibraryService = {
     const supabase = createClient()
     
     // Logic for completed_at handling
-    const updatePayload: any = { ...updates }
+    const updatePayload: Loose = { ...updates }
     
     if (updates.status === "completed") {
       updatePayload.completed_at = new Date().toISOString()

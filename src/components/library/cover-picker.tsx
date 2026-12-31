@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { searchCovers, CoverSearchResult } from "@/lib/cover-search"
 import { cn } from "@/lib/utils"
+import type { MediaType } from "@/lib/types"
 
 interface CoverPickerProps {
   titleQuery: string
@@ -35,7 +36,7 @@ export function CoverPicker({ titleQuery, coverUrl, mediaType = "manga", onCover
 
     setIsSearching(true)
     debounceRef.current = setTimeout(async () => {
-      const data = await searchCovers(titleQuery, mediaType as any)
+      const data = await searchCovers(titleQuery, mediaType as MediaType)
       setResults(data)
       setHasSearched(true)
       setIsSearching(false)

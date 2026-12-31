@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { RatingStars } from "@/components/library/rating-stars"
-import { Title } from "@/lib/types"
+import { Title, MediaType, ReadingStatus } from "@/lib/types"
+import { daysSince } from "@/lib/time"
 import { useLibrary } from "@/components/library/library-provider"
 import { useToast } from "@/components/ui/toast"
 import { CoverPicker } from "@/components/library/cover-picker"
@@ -236,7 +237,7 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
           <span className="hidden whitespace-nowrap font-mono text-xs uppercase tracking-widest text-muted-foreground sm:inline">
             updated{" "}
             {(() => {
-              const days = Math.floor((Date.now() - new Date(latestAt).getTime()) / 86400000)
+              const days = (daysSince(latestAt) ?? 0)
               return days <= 0 ? "today" : `${days}d ago`
             })()}
           </span>
@@ -289,7 +290,7 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
                 {latestAt && (
                   <span className="absolute top-2 right-2 rounded border border-border/60 bg-background/80 px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-primary backdrop-blur-sm">
                     {(() => {
-                      const days = Math.floor((Date.now() - new Date(latestAt).getTime()) / 86400000)
+                      const days = daysSince(latestAt) ?? 0
                       return days <= 0 ? "updated today" : `updated ${days}d ago`
                     })()}
                   </span>
@@ -475,7 +476,7 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
                 {latestAt && (
                   <span className="absolute top-2 right-2 rounded border border-border/60 bg-background/80 px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-primary backdrop-blur-sm">
                     {(() => {
-                      const days = Math.floor((Date.now() - new Date(latestAt).getTime()) / 86400000)
+                      const days = daysSince(latestAt) ?? 0
                       return days <= 0 ? "updated today" : `updated ${days}d ago`
                     })()}
                   </span>
@@ -634,7 +635,7 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
                     <select 
                       className="h-10 rounded-md border border-border bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                       value={title.media_type}
-                      onChange={(e) => setTitle({...title, media_type: e.target.value as any})}
+                      onChange={(e) => setTitle({...title, media_type: e.target.value as MediaType})}
                     >
                       <option value="manga">Manga</option>
                       <option value="manhwa">Manhwa</option>
@@ -646,7 +647,7 @@ export default function TitleDetailPage({ params }: { params: Promise<{ id: stri
                     <select 
                       className="h-10 rounded-md border border-border bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                       value={title.status}
-                      onChange={(e) => setTitle({...title, status: e.target.value as any})}
+                      onChange={(e) => setTitle({...title, status: e.target.value as ReadingStatus})}
                     >
                       <option value="reading">Reading</option>
                       <option value="completed">Completed</option>

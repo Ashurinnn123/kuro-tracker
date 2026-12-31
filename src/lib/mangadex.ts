@@ -6,9 +6,10 @@
 // the real IP manually — TLS stays valid because we set servername (SNI).
 // On Vercel this is harmless and works the same.
 
+import type { Loose } from "./json"
 import * as https from "https"
 
-async function fetchJson(url: string, timeoutMs = 10000): Promise<any | null> {
+async function fetchJson(url: string, timeoutMs = 10000): Promise<Loose | null> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
@@ -32,7 +33,7 @@ export async function mangadexAddress(): Promise<string | null> {
     "https://cloudflare-dns.com/dns-query?name=api.mangadex.org&type=A",
     10000
   )
-  const answer = (j?.Answer || []).find((a: any) => a.type === 1 && typeof a.data === "string")
+  const answer = (j?.Answer || []).find((a: Loose) => a.type === 1 && typeof a.data === "string")
   if (answer && /^\d{1,3}(\.\d{1,3}){3}$/.test(answer.data)) {
     mdAddress = answer.data
   }
@@ -42,7 +43,7 @@ export async function mangadexAddress(): Promise<string | null> {
 // Pinned raw-TLS fallback for networks whose DNS poisons api.mangadex.org.
 // Normal fetch is tried first: it is faster and is what works on Vercel,
 // where the raw-IP + SNI path can be reset by the egress network.
-export async function mdGetJson(pathAndQuery: string): Promise<any | null> {
+export async function mdGetJson(pathAndQuery: string): Promise<Loose | null> {
   try {
     const res = await fetch(`https://api.mangadex.org${pathAndQuery}`, {
       headers: { accept: "application/json" },
@@ -57,7 +58,7 @@ export async function mdGetJson(pathAndQuery: string): Promise<any | null> {
   return mdGet(pathAndQuery, address)
 }
 
-function mdGet(pathAndQuery: string, address: string): Promise<any> {
+function mdGet(pathAndQuery: string, address: string): Promise<Loose | null> {
   return new Promise((resolve) => {
     const req = https.get(
       {

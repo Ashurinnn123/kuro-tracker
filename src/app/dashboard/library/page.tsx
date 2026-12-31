@@ -61,8 +61,8 @@ function LibraryContent() {
   }, [titles, isLoading, updateTitle, refreshTitles])
 
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "")
-  const [statusFilter, setStatusFilter] = useState<ReadingStatus | "all">((searchParams.get("status") as any) || "all")
-  const [typeFilter, setTypeFilter] = useState<MediaType | "all">((searchParams.get("type") as any) || "all")
+  const [statusFilter, setStatusFilter] = useState<ReadingStatus | "all">((searchParams.get("status") as ReadingStatus | "all" | null) ?? "all")
+  const [typeFilter, setTypeFilter] = useState<MediaType | "all">((searchParams.get("type") as MediaType | "all" | null) ?? "all")
   const [sortBy, setSortBy] = useState(searchParams.get("sort") || "updated_desc")
   const [genreFilter, setGenreFilter] = useState<string[]>([])
   const [page, setPage] = useState(1)

@@ -6,6 +6,7 @@
 //   manhwa      → countryOfOrigin: KR
 //   light_novel → format: NOVEL
 
+import type { Loose } from "./json"
 import { MediaType } from "./types"
 
 export interface CoverSearchResult {
@@ -51,7 +52,7 @@ export async function searchCovers(
     if (!res.ok) return []
 
     const json = await res.json()
-    const results: CoverSearchResult[] = (json.data?.Page?.media || []).map((item: any) => ({
+    const results: CoverSearchResult[] = (json.data?.Page?.media || []).map((item: Loose) => ({
       id: item.id,
       // Romaji first — canonical naming (user preference), English only as fallback.
       title: item.title.romaji || item.title.english,
